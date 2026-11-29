@@ -6,7 +6,7 @@ import random
 import pygame
 import pygame.gfxdraw
 
-from pcwidget import Widget, clamp, fit_text, lerp_color, mix
+from pilot_widget import Widget, clamp, fit_text, lerp_color, mix
 
 
 class Particles(Widget):

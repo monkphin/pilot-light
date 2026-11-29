@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pcpanel core — the part that must never break.
+pilot-light core — the part that must never break.
 
   * Power control: front-panel power/reset buttons via optocouplers, PC-on sense via +5V rail.
   * Poller: fetches the PC agent's /stats, maps raw sensors to named metrics.
@@ -18,10 +18,10 @@ Usage:
   panel_core.py show-config
 
 Environment:
-  PCPANEL_DATA      data dir (settings, ui config, history db, ssh key)   default /var/lib/pcpanel
-  PCPANEL_RUN       runtime dir shared with the display (tmpfs)          default /run/pcpanel
-  PCPANEL_FAKE_GPIO "on"/"off": simulate the PC's power state (testing without hardware)
-  PCPANEL_PORT      override listen port (testing)
+  PILOTLIGHT_DATA      data dir (settings, ui config, history db, ssh key)   default /var/lib/pilot-light
+  PILOTLIGHT_RUN       runtime dir shared with the display (tmpfs)          default /run/pilot-light
+  PILOTLIGHT_FAKE_GPIO "on"/"off": simulate the PC's power state (testing without hardware)
+  PILOTLIGHT_PORT      override listen port (testing)
 """
 
 import argparse
@@ -51,14 +51,14 @@ from urllib.parse import parse_qs, urlencode, urlparse
 
 VERSION = "0.1.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("PCPANEL_DATA", "/var/lib/pcpanel")
-RUN_DIR = os.environ.get("PCPANEL_RUN", "/run/pcpanel")
-DEFAULTS_DIR = os.environ.get("PCPANEL_DEFAULTS", os.path.normpath(os.path.join(HERE, "..", "config")))
+DATA_DIR = os.environ.get("PILOTLIGHT_DATA", "/var/lib/pilot-light")
+RUN_DIR = os.environ.get("PILOTLIGHT_RUN", "/run/pilot-light")
+DEFAULTS_DIR = os.environ.get("PILOTLIGHT_DEFAULTS", os.path.normpath(os.path.join(HERE, "..", "config")))
 WEB_DIR = os.path.join(HERE, "web")
-SESSION_COOKIE = "pcpanel_session"
+SESSION_COOKIE = "pilotlight_session"
 SESSION_DAYS = 30
 
-log = logging.getLogger("pcpanel")
+log = logging.getLogger("pilot-light")
 
 # Never send LAN traffic through an HTTP proxy, whatever the environment says.
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -464,7 +464,7 @@ class Power:
         self.lock = threading.Lock()
         self.kind = "none"
         self._btn = self._reset = self._sense = None
-        fake = os.environ.get("PCPANEL_FAKE_GPIO")
+        fake = os.environ.get("PILOTLIGHT_FAKE_GPIO")
         if fake:
             self.kind = "fake"
             self._fake_on = fake.lower() in ("1", "on", "true", "yes")
@@ -728,7 +728,7 @@ class App:
         os.makedirs(RUN_DIR, exist_ok=True)
         threading.Thread(target=self._poll_loop, daemon=True, name="poller").start()
         threading.Thread(target=self._watch_loop, daemon=True, name="power-watch").start()
-        self.history.event("panel_start", f"pcpanel {VERSION}, power control: {self.power.kind}")
+        self.history.event("panel_start", f"pilot-light {VERSION}, power control: {self.power.kind}")
 
     def stop(self):
         self.stopping.set()
@@ -986,7 +986,7 @@ class App:
 # =========================================================================== http
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = f"pcpanel/{VERSION}"
+    server_version = f"pilot-light/{VERSION}"
     LOCAL_GET = {"/api/state", "/api/layout", "/api/history"}  # display process, no login
 
     def log_message(self, fmt, *args):
@@ -1302,7 +1302,7 @@ class Handler(BaseHTTPRequestHandler):
             for t, a, mn, mx in h["points"]:
                 w.writerow([time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(t)), t, name, a, mn, mx, h["source"]])
         self._send(200, buf.getvalue().encode(), "text/csv; charset=utf-8",
-                   {"Content-Disposition": f'attachment; filename="pcpanel-{metric or "all"}.csv"'})
+                   {"Content-Disposition": f'attachment; filename="pilot-light-{metric or "all"}.csv"'})
 
     def r_events(self, q):
         self._json(200, self.app.history.events(int((q.get("limit") or ["100"])[0])))
@@ -1426,7 +1426,7 @@ def cmd_serve():
         log.warning("no web password set: the phone UI will refuse logins until you run set-password")
     app.start()
     lc = app.cfg.settings.get("listen", {})
-    port = int(os.environ.get("PCPANEL_PORT") or lc.get("port", 80))
+    port = int(os.environ.get("PILOTLIGHT_PORT") or lc.get("port", 80))
     srv = ThreadingHTTPServer((lc.get("host", "0.0.0.0"), port), Handler)
     srv.daemon_threads = True
     srv.app = app
@@ -1435,7 +1435,7 @@ def cmd_serve():
         threading.Thread(target=srv.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, on_term)
-    log.info("pcpanel core %s listening on %s:%s, data=%s", VERSION, lc.get("host", "0.0.0.0"), port, DATA_DIR)
+    log.info("pilot-light core %s listening on %s:%s, data=%s", VERSION, lc.get("host", "0.0.0.0"), port, DATA_DIR)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -1453,10 +1453,10 @@ def cmd_configure():
         v = input(f"{prompt} [{'' if cur is None else cur}]: ").strip()
         return v if v else cur
 
-    print("pcpanel setup. Enter keeps the value in brackets.\n")
+    print("pilot-light setup. Enter keeps the value in brackets.\n")
     s["pc"]["host"] = ask("PC IP address or hostname (give the PC a fixed IP on your router)", s["pc"]["host"])
     s["pc"]["port"] = int(ask("PC agent port", s["pc"]["port"]))
-    s["pc"]["token"] = ask("PC agent token (PCSTATS_TOKEN in ~/.config/pcstats/env on the PC)", s["pc"]["token"])
+    s["pc"]["token"] = ask("PC agent token (PILOTLIGHT_AGENT_TOKEN in ~/.config/pilot-light/env on the PC)", s["pc"]["token"])
     s["pc"]["ssh_user"] = ask("PC username for clean remote shutdown (blank = disabled)", s["pc"]["ssh_user"])
     print("GPIO numbers are BCM numbers, not physical pin numbers. For the BliKVM ATXA, take them from BliKVM's docs.")
     s["gpio"]["power_pin"] = int(ask("GPIO (BCM) driving the power button", s["gpio"]["power_pin"]))
@@ -1471,7 +1471,7 @@ def cmd_configure():
     s["notify"]["ntfy_url"] = ask("ntfy topic URL for phone alerts (blank = off), e.g. https://ntfy.sh/<long-random-name>",
                                   s["notify"]["ntfy_url"])
     cfg.save_settings()
-    print(f"\nSaved {cfg.settings_path}. Restart: sudo systemctl restart pcpanel-core")
+    print(f"\nSaved {cfg.settings_path}. Restart: sudo systemctl restart pilot-light-core")
 
 
 def cmd_set_password(from_stdin):
@@ -1487,7 +1487,7 @@ def cmd_set_password(from_stdin):
     cfg.settings["auth"]["password_hash"] = hash_password(pw)
     cfg.settings["auth"]["secret"] = secrets.token_hex(32)  # logs out every existing session
     cfg.save_settings()
-    print("Password set. Restart the service to apply: sudo systemctl restart pcpanel-core")
+    print("Password set. Restart the service to apply: sudo systemctl restart pilot-light-core")
 
 
 def cmd_show_config():
@@ -1500,8 +1500,8 @@ def cmd_show_config():
 
 
 def main():
-    logging.basicConfig(level=os.environ.get("PCPANEL_LOG", "INFO"), format="%(levelname)s %(name)s: %(message)s")
-    p = argparse.ArgumentParser(description="pcpanel core")
+    logging.basicConfig(level=os.environ.get("PILOTLIGHT_LOG", "INFO"), format="%(levelname)s %(name)s: %(message)s")
+    p = argparse.ArgumentParser(description="pilot-light core")
     sub = p.add_subparsers(dest="cmd")
     sub.add_parser("serve")
     sub.add_parser("configure")

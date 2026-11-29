@@ -1,17 +1,15 @@
 # pilot-light
 
-*Internally the services, command and paths are called `pcpanel` (`pcpanel-core`, `pcpanel-display`, `/opt/pcpanel`).*
-
 A Pi Zero 2 W inside the case that drives a 7" 1024×600 stats screen, logs history, warns
 you if the loop misbehaves, and lets your phone power the PC on and off.
 
 ```
  PC (Bazzite / SteamOS)                         Pi Zero 2 W (Raspberry Pi OS Lite)
  ┌──────────────────────────┐   WiFi / LAN     ┌────────────────────────────────────────┐
- │ pcstats-agent (~/.local) │ ◄─ /stats,/history│ pcpanel-core   (must never break)      │
+ │ pilot-light-agent (~/.local) │ ◄─ /stats,/history│ pilot-light-core   (must never break)      │
  │  hwmon + nvidia-smi      │                  │   poller · logger · alerts · web UI    │
  │ sshd: forced-command key │ ◄── ssh ──────── │   GPIO: power/reset optos, +5V sense   │
- └──────────────────────────┘   (poweroff)     │ pcpanel-display (allowed to crash)     │
+ └──────────────────────────┘   (poweroff)     │ pilot-light-display (allowed to crash)     │
         ▲ front-panel header + 24-pin           │   pygame on KMS → 7" HDMI screen       │
         └────────────── optocouplers ───────────┤                                        │
                                                 └──────────────▲─────────────────────────┘
@@ -19,7 +17,7 @@ you if the loop misbehaves, and lets your phone power the PC on and off.
 ```
 
 ```
-pc/      pcstats_agent.py, systemd user unit, install.sh, setup-remote-shutdown.sh
+pc/      pilot_light_agent.py, systemd user unit, install.sh, setup-remote-shutdown.sh
 pi/      core/ (panel_core.py + web/index.html), display/ (renderer + widgets/), config/ defaults,
          systemd/ units, setup-pi.sh
 tools/   mock_agent.py: a fake PC, to build and test everything without the real one
@@ -49,7 +47,7 @@ them from the Pi. **PC-on sense comes from the power-LED header through the ATXA
 tap is needed for it.
 
 * Get the **BCM GPIO numbers** for power, reset and power-LED from BliKVM's ATX docs for your
-  kit revision, and enter them in `sudo pcpanel configure`. The defaults (17/27, no reset) are for
+  kit revision, and enter them in `sudo pilot-light configure`. The defaults (17/27, no reset) are for
   DIY wiring and **will not match** the ATXA.
 * If "PC is ON/OFF" shows the wrong way round, flip `sense_active_low` in configure.
 * The A↔B link is a short straight-through RJ45 *signal* cable. Never plug it into a network
@@ -93,7 +91,7 @@ Re-run without `PANEL_MODE` when the final panel goes in.
 ```bash
 cd pc
 ./install.sh                 # agent into ~/.local, user service, linger, prints the token location
-cat ~/.config/pcstats/env    # PCSTATS_TOKEN=... (the Pi needs this)
+cat ~/.config/pilot-light/env    # PILOTLIGHT_AGENT_TOKEN=... (the Pi needs this)
 curl -s -H "X-Token: <token>" localhost:9876/stats | python3 -m json.tool
 ```
 Check what sensors you have: `ls /sys/class/hwmon/*/name; cat /sys/class/hwmon/*/name`.
@@ -104,22 +102,22 @@ You want `k10temp`, `asusec`, `nct6798`. Give the PC a **fixed IP** (DHCP reserv
 ## 3. Pi side
 
 1. Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager. In its settings, set the
-   hostname (e.g. `pcpanel`), your WiFi, a user, and **enable SSH**.
+   hostname (e.g. `pilot-light`), your WiFi, a user, and **enable SSH**.
 2. Copy this folder over and install:
    ```bash
-   scp -r pcpanel <user>@pcpanel.local:
-   ssh <user>@pcpanel.local
-   cd pcpanel/pi && sudo ./setup-pi.sh      # asks for PC IP, token, pins, password
+   scp -r pilot-light <user>@pilot-light.local:
+   ssh <user>@pilot-light.local
+   cd pilot-light/pi && sudo ./setup-pi.sh      # asks for PC IP, token, pins, password
    sudo reboot
    ```
 3. On the PC, enable clean shutdown with the key `setup-pi.sh` printed:
    ```bash
-   ./setup-remote-shutdown.sh "ssh-ed25519 AAAA... pcpanel@pcpanel" 192.168.1.60   # 2nd arg = Pi IP
+   ./setup-remote-shutdown.sh "ssh-ed25519 AAAA... pilot-light@pilot-light" 192.168.1.60   # 2nd arg = Pi IP
    ```
-4. Phone: `http://pcpanel.local/` → add to home screen.
+4. Phone: `http://pilot-light.local/` → add to home screen.
 
-`sudo pcpanel configure` / `sudo pcpanel set-password` / `sudo pcpanel show-config`, then
-`sudo systemctl restart pcpanel-core`.
+`sudo pilot-light configure` / `sudo pilot-light set-password` / `sudo pilot-light show-config`, then
+`sudo systemctl restart pilot-light-core`.
 
 ---
 
@@ -129,7 +127,7 @@ You want `k10temp`, `asusec`, `nct6798`. Give the PC a **fixed IP** (DHCP reserv
   metric. **Map your pump** (`pump_rpm`): it ships unmapped, and the *Pump stopped* alert
   does nothing until you do.
 * **Alerts**: `action: notify` sends to your phone via [ntfy](https://ntfy.sh). Install the
-  ntfy app, subscribe to a long random topic, and put its URL in `sudo pcpanel configure`.
+  ntfy app, subscribe to a long random topic, and put its URL in `sudo pilot-light configure`.
   `action: shutdown` shuts the PC down cleanly over SSH. It's off by default; turn it on for the
   "coolant critical" rule once you trust your sensor readings.
 * **Screen → scenes.** A scene is a complete layout. Keep as many as you like (stats, a pure GIF,
@@ -159,7 +157,7 @@ You want `k10temp`, `asusec`, `nct6798`. Give the PC a **fixed IP** (DHCP reserv
   Video (MP4) isn't supported: the Zero can't decode it through pygame. Convert it to a GIF.
 * Live preview, per-widget editor, raw JSON for theme/fps/size.
 * **History lives on the PC, not the Pi.** The agent logs every sensor (1-minute avg/min/max
-  for 30 days, hourly for 5 years) to `~/.local/share/pcstats/history.db` on the PC's NVMe, one
+  for 30 days, hourly for 5 years) to `~/.local/share/pilot-light/history.db` on the PC's NVMe, one
   write a minute, only while the PC is on, and it flushes the last partial minute on shutdown.
   It logs *all* sensors, so a metric you map later already has history.
   The Pi keeps a **RAM-only** copy of its named metrics (48 h by default), so while the PC is
@@ -168,8 +166,8 @@ You want `k10temp`, `asusec`, `nct6798`. Give the PC a **fixed IP** (DHCP reserv
   The History tab says which copy you're looking at. CSV export works from either.
 
 ### Write your own widget
-Drop a `.py` file into `/var/lib/pcpanel/widgets/` and run `sudo systemctl restart pcpanel-display`.
-See the docstring in `pi/display/pcwidget.py`. A broken plugin shows a red box; it can't take
+Drop a `.py` file into `/var/lib/pilot-light/widgets/` and run `sudo systemctl restart pilot-light-display`.
+See the docstring in `pi/display/pilot_widget.py`. A broken plugin shows a red box; it can't take
 down the core.
 
 ---
@@ -180,10 +178,10 @@ down the core.
 pip3 install pygame
 python3 tools/mock_agent.py &                                   # fake PC on :9876
 mkdir -p /tmp/pcp && echo '{"pc":{"host":"127.0.0.1"}}' > /tmp/pcp/settings.json
-echo 'devpassword' | PCPANEL_DATA=/tmp/pcp python3 pi/core/panel_core.py set-password --stdin
-PCPANEL_DATA=/tmp/pcp PCPANEL_RUN=/tmp/pcp/run PCPANEL_FAKE_GPIO=on PCPANEL_PORT=8080 \
+echo 'devpassword' | PILOTLIGHT_DATA=/tmp/pcp python3 pi/core/panel_core.py set-password --stdin
+PILOTLIGHT_DATA=/tmp/pcp PILOTLIGHT_RUN=/tmp/pcp/run PILOTLIGHT_FAKE_GPIO=on PILOTLIGHT_PORT=8080 \
   python3 pi/core/panel_core.py serve &
-PCPANEL_CORE=http://127.0.0.1:8080 PCPANEL_RUN=/tmp/pcp/run PCPANEL_DATA=/tmp/pcp \
+PILOTLIGHT_CORE=http://127.0.0.1:8080 PILOTLIGHT_RUN=/tmp/pcp/run PILOTLIGHT_DATA=/tmp/pcp \
   python3 pi/display/panel_display.py --windowed
 # phone UI: http://localhost:8080  (password: devpassword)
 ```
@@ -194,8 +192,8 @@ PCPANEL_CORE=http://127.0.0.1:8080 PCPANEL_RUN=/tmp/pcp/run PCPANEL_DATA=/tmp/pc
 
 | Symptom | Check |
 |---|---|
-| Screen black / garbled | `cat /boot/firmware/cmdline.txt` has `video=HDMI-A-1:1024x600@60D`; `journalctl -u pcpanel-display` |
-| "NO DATA" while PC is on | agent running? `systemctl --user status pcstats-agent` on the PC; firewall; wrong token shows "HTTP 401" |
+| Screen black / garbled | `cat /boot/firmware/cmdline.txt` has `video=HDMI-A-1:1024x600@60D`; `journalctl -u pilot-light-display` |
+| "NO DATA" while PC is on | agent running? `systemctl --user status pilot-light-agent` on the PC; firewall; wrong token shows "HTTP 401" |
 | Power on does nothing | opto polarity on PWR_SW; GPIO number is BCM, not the physical pin |
 | PC state stuck ON/OFF | sense opto wiring (LED side polarity, 1 kΩ from red +5V); the Power tab shows what the Pi sees |
 | Clean shutdown fails | the Events list shows SSH's error; re-run `setup-remote-shutdown.sh` (SteamOS updates can reset /etc) |

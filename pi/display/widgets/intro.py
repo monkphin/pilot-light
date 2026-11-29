@@ -17,7 +17,7 @@ import random
 import pygame
 import pygame.gfxdraw
 
-from pcwidget import Widget, clamp, draw_poly, fit_text, mix
+from pilot_widget import Widget, clamp, draw_poly, fit_text, mix
 
 # classic bolt glyph, normalised 0..1
 BOLT = [(0.58, 0.00), (0.12, 0.56), (0.44, 0.56), (0.32, 1.00), (0.88, 0.40), (0.55, 0.40), (0.72, 0.00)]

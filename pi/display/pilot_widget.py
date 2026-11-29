@@ -1,10 +1,10 @@
 """
-Widget plugin API for the pcpanel display.
+Widget plugin API for the pilot-light display.
 
 A plugin is any .py file in display/widgets/ (built-ins) or <data dir>/widgets/ (yours).
 Every Widget subclass with a NAME in it gets registered. Minimal example:
 
-    from pcwidget import Widget
+    from pilot_widget import Widget
 
     class Hello(Widget):
         NAME = "hello"

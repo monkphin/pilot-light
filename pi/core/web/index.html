@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#070b12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>PC Panel</title>
+<title>Pilot Light</title>
 <style>
 :root{
   --bg:#070b12; --card:#0f1623; --card2:#141d2d; --line:#1f2a3d; --fg:#e8eef8; --dim:#8593ab;
@@ -76,7 +76,7 @@ nav button.on{color:var(--accent)}
 </head>
 <body>
 <header>
-  <h1>PC Panel</h1>
+  <h1>Pilot Light</h1>
   <span id="pill" class="pill">…</span>
 </header>
 
@@ -275,7 +275,7 @@ function stopTimers() { Object.values(S.timers).forEach(clearInterval); S.timers
 
 function show(tab) {
   S.tab = tab;
-  try { localStorage.setItem("pcpanel.tab", tab); } catch (e) {}
+  try { localStorage.setItem("pilotlight.tab", tab); } catch (e) {}
   $$(".tab").forEach(t => t.hidden = t.id !== "tab-" + tab);
   $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   stopTimers();
@@ -649,7 +649,7 @@ async function loadSetupTab() {
     $("#m-raw").value = JSON.stringify(m, null, 2);
     $("#a-raw").value = JSON.stringify(a, null, 2);
     $("#elist").innerHTML = ev.map(e => `<div class="li"><span><b>${esc(e.kind)}</b> <span class="muted">${esc(e.detail || "")}</span></span><span class="val">${ago(e.ts)}</span></div>`).join("") || `<div class="li muted">No events yet</div>`;
-    $("#ver").textContent = "pcpanel " + sess.version;
+    $("#ver").textContent = "pilot-light " + sess.version;
   } catch (e) { say($("#mmsg"), e.message); }
 }
 function renderSensors() {
@@ -687,10 +687,10 @@ $("#logout").onclick = async () => { await api("/api/logout", { method: "POST", 
 
 /* ---------- boot */
 (async () => {
-  try { S.tab = localStorage.getItem("pcpanel.tab") || "status"; } catch (e) {}
+  try { S.tab = localStorage.getItem("pilotlight.tab") || "status"; } catch (e) {}
   let sess;
   try { sess = await api("/api/session"); } catch (e) { $("#pill").textContent = "PANEL OFFLINE"; return; }
-  if (!sess.password_set) { showLogin(); say($("#loginmsg"), "No password set yet. On the Pi run: sudo pcpanel set-password"); return; }
+  if (!sess.password_set) { showLogin(); say($("#loginmsg"), "No password set yet. On the Pi run: sudo pilot-light set-password"); return; }
   if (!sess.authed) return showLogin();
   $("#nav").hidden = false; show(S.tab);
 })();

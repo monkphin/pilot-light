@@ -5,7 +5,7 @@
 #   * a sudo rule allowing exactly that one command without a password
 #   * optional: key only accepted from the Pi's IP
 #
-# Usage:  ./setup-remote-shutdown.sh "ssh-ed25519 AAAA... pcpanel@pi" [PI_IP]
+# Usage:  ./setup-remote-shutdown.sh "ssh-ed25519 AAAA... pilot-light@pi" [PI_IP]
 set -euo pipefail
 
 PUBKEY="${1:?usage: setup-remote-shutdown.sh PUBLIC-KEY-FROM-THE-PI-IN-QUOTES [PI_IP]}"
@@ -22,7 +22,7 @@ echo "==> sudo rule: $ME may run '$SYSTEMCTL poweroff' without a password (nothi
 TMP="$(mktemp)"
 echo "$ME ALL=(root) NOPASSWD: $SYSTEMCTL poweroff" > "$TMP"
 sudo visudo -cf "$TMP"
-sudo install -m 0440 -o root -g root "$TMP" /etc/sudoers.d/pcpanel-poweroff
+sudo install -m 0440 -o root -g root "$TMP" /etc/sudoers.d/pilot-light-poweroff
 rm -f "$TMP"
 
 echo "==> authorized_keys entry (forced command)"
@@ -51,7 +51,7 @@ fi
 cat <<EOF
 
 Done. On the Pi, make sure 'PC username for clean remote shutdown' is: $ME
-  (sudo pcpanel configure, then sudo systemctl restart pcpanel-core)
+  (sudo pilot-light configure, then sudo systemctl restart pilot-light-core)
 Then test from the phone UI: Power -> Shut down cleanly.
 
 Notes:

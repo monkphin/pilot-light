@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pcpanel display — draws the layout on the 7" screen.
+pilot-light display — draws the layout on the 7" screen.
 
 pygame straight onto KMS/DRM: no desktop, no browser. Pulls state from the core's
 localhost API, so if this process crashes (a bad plugin, say) remote boot keeps working
@@ -14,9 +14,9 @@ The layout has a logical size (layout.size, default 1024x600). If the physical s
 differs (e.g. the 800x600 prototype panel) the frame is scaled to fit and letterboxed, so
 you can develop the final layout on the prototype.
 
-Environment: PCPANEL_CORE (default http://127.0.0.1:80), PCPANEL_RUN, PCPANEL_DATA,
-             PCPANEL_SIZE (physical WxH; default: current HDMI mode on the Pi, else 1024x600),
-             PCPANEL_FONT / PCPANEL_FONT_BOLD (TTF paths)
+Environment: PILOTLIGHT_CORE (default http://127.0.0.1:80), PILOTLIGHT_RUN, PILOTLIGHT_DATA,
+             PILOTLIGHT_SIZE (physical WxH; default: current HDMI mode on the Pi, else 1024x600),
+             PILOTLIGHT_FONT / PILOTLIGHT_FONT_BOLD (TTF paths)
 """
 
 import argparse
@@ -50,12 +50,12 @@ os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import pygame  # noqa: E402
 
-from pcwidget import Widget, fit_text  # noqa: E402
+from pilot_widget import Widget, fit_text  # noqa: E402
 
-CORE = os.environ.get("PCPANEL_CORE", "http://127.0.0.1:80").rstrip("/")
-RUN_DIR = os.environ.get("PCPANEL_RUN", "/run/pcpanel")
-DATA_DIR = os.environ.get("PCPANEL_DATA", "/var/lib/pcpanel")
-SIZE_ENV = os.environ.get("PCPANEL_SIZE")  # physical screen size; unset on the Pi = use the current HDMI mode
+CORE = os.environ.get("PILOTLIGHT_CORE", "http://127.0.0.1:80").rstrip("/")
+RUN_DIR = os.environ.get("PILOTLIGHT_RUN", "/run/pilot-light")
+DATA_DIR = os.environ.get("PILOTLIGHT_DATA", "/var/lib/pilot-light")
+SIZE_ENV = os.environ.get("PILOTLIGHT_SIZE")  # physical screen size; unset on the Pi = use the current HDMI mode
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 BLANK_SCENE = "__blank__"
 # pixel shift: the whole picture moves a few pixels every 2 minutes, round a small square
@@ -66,9 +66,9 @@ DEFAULT_THEME = {
     "accent": "#38bdf8", "accent2": "#a78bfa", "ok": "#34d399", "warn": "#fbbf24", "crit": "#f43f5e",
     "cold": "#38bdf8", "hot": "#f97316",
 }
-FONT_REG = [os.environ.get("PCPANEL_FONT"), "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+FONT_REG = [os.environ.get("PILOTLIGHT_FONT"), "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/TTF/DejaVuSans.ttf", "/Library/Fonts/Arial Unicode.ttf"]
-FONT_BOLD = [os.environ.get("PCPANEL_FONT_BOLD"), "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+FONT_BOLD = [os.environ.get("PILOTLIGHT_FONT_BOLD"), "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
              "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf"]
 
 
@@ -335,7 +335,7 @@ def main():
         phys = (0, 0) if kms else (1024, 600)   # (0, 0) = whatever mode HDMI is running
     screen = pygame.display.set_mode(phys, pygame.FULLSCREEN if kms else 0)
     W, H = screen.get_size()
-    pygame.display.set_caption("pcpanel")
+    pygame.display.set_caption("pilot-light")
     pygame.mouse.set_visible(False)
     canvas = screen          # what widgets draw on; a separate surface when scaling or shifting
     logical = (W, H)

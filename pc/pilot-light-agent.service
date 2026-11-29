@@ -1,0 +1,17 @@
+[Unit]
+Description=pilot-light agent (PC sensors + history for the Pi panel)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.local/share/pilot-light/pilot_light_agent.py
+# Optional overrides: PILOTLIGHT_AGENT_PORT, PILOTLIGHT_AGENT_BIND, PILOTLIGHT_AGENT_INTERVAL, PILOTLIGHT_AGENT_TOKEN
+EnvironmentFile=-%h/.config/pilot-light/env
+Restart=on-failure
+RestartSec=5
+# Low priority: never steal frames from a game
+Nice=10
+
+[Install]
+WantedBy=default.target

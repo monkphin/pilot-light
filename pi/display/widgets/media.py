@@ -17,9 +17,9 @@ import threading
 
 import pygame
 
-from pcwidget import Widget, fit_text
+from pilot_widget import Widget, fit_text
 
-MEDIA_DIR = os.path.join(os.environ.get("PCPANEL_DATA", "/var/lib/pcpanel"), "media")
+MEDIA_DIR = os.path.join(os.environ.get("PILOTLIGHT_DATA", "/var/lib/pilot-light"), "media")
 
 
 class Media(Widget):

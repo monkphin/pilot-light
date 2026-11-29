@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-Fake PC: the REAL pc/pcstats_agent.py (same HTTP API, same history recorder), but with
+Fake PC: the REAL pc/pilot_light_agent.py (same HTTP API, same history recorder), but with
 its sensor reading swapped for made-up, plausible numbers for a 5900X + 3090 + custom loop
 on a Crosshair VIII Hero.
 
 Use it to build and test the Pi side, or run the whole stack on your Mac, without the PC:
   python3 tools/mock_agent.py                       # port 9876, no token, history in /tmp
-  PCSTATS_TOKEN=abc python3 tools/mock_agent.py
+  PILOTLIGHT_AGENT_TOKEN=abc python3 tools/mock_agent.py
 """
 
 import math
@@ -17,9 +17,9 @@ import tempfile
 import time
 import uuid
 
-os.environ.setdefault("PCSTATS_HISTORY_DB", os.path.join(tempfile.gettempdir(), "pcstats-mock-history.db"))
+os.environ.setdefault("PILOTLIGHT_AGENT_HISTORY_DB", os.path.join(tempfile.gettempdir(), "pilot-light-mock-history.db"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pc"))
-import pcstats_agent as agent  # noqa: E402
+import pilot_light_agent as agent  # noqa: E402
 
 BOOT = str(uuid.uuid4())
 START = time.time()

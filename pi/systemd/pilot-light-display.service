@@ -1,0 +1,19 @@
+[Unit]
+Description=pilot-light display (7" screen renderer)
+After=pilot-light-core.service systemd-user-sessions.service
+Wants=pilot-light-core.service
+
+[Service]
+Type=simple
+User=pilotlight
+Group=pilotlight
+SupplementaryGroups=video render input
+Environment=SDL_VIDEODRIVER=kmsdrm PILOTLIGHT_CORE=http://127.0.0.1:80 PILOTLIGHT_RUN=/run/pilot-light PILOTLIGHT_DATA=/var/lib/pilot-light
+ExecStart=/usr/bin/python3 /opt/pilot-light/display/panel_display.py
+Restart=always
+RestartSec=3
+# animations matter less than the core
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

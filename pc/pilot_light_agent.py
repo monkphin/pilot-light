@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-pcstats-agent — serves this PC's sensor data as JSON for the Pi panel, and keeps the
+pilot-light-agent — serves this PC's sensor data as JSON for the Pi panel, and keeps the
 long-term history on the PC's own disk.
 
 Design goals:
@@ -15,22 +15,22 @@ Design goals:
     next month, its history from today is already there.
   * Degrades gracefully: missing sensors become null, never a crash.
 
-Endpoints (all need X-Token if PCSTATS_TOKEN is set):
+Endpoints (all need X-Token if PILOTLIGHT_AGENT_TOKEN is set):
   GET /health
   GET /stats                                   latest snapshot
   GET /history?path=<p>&range=<sec>&points=N   [[ts, avg, min, max], ...]  (points=0: no downsampling)
   GET /history/paths                           every logged sensor path
   GET /export.csv?paths=a,b&range=<sec>        raw minute (or hour) rows
 
-Config (environment, or ~/.config/pcstats/env via the systemd unit):
-  PCSTATS_BIND          default 0.0.0.0
-  PCSTATS_PORT          default 9876
-  PCSTATS_INTERVAL      seconds between samples, default 2
-  PCSTATS_TOKEN         shared secret with the Pi
-  PCSTATS_HISTORY       1 (default) or 0 to disable logging
-  PCSTATS_HISTORY_DB    default ~/.local/share/pcstats/history.db
-  PCSTATS_MINUTE_DAYS   keep 1-minute rows this long (default 30)
-  PCSTATS_HOUR_DAYS     keep hourly rows this long (default 1825 = 5 years)
+Config (environment, or ~/.config/pilot-light/env via the systemd unit):
+  PILOTLIGHT_AGENT_BIND          default 0.0.0.0
+  PILOTLIGHT_AGENT_PORT          default 9876
+  PILOTLIGHT_AGENT_INTERVAL      seconds between samples, default 2
+  PILOTLIGHT_AGENT_TOKEN         shared secret with the Pi
+  PILOTLIGHT_AGENT_HISTORY       1 (default) or 0 to disable logging
+  PILOTLIGHT_AGENT_HISTORY_DB    default ~/.local/share/pilot-light/history.db
+  PILOTLIGHT_AGENT_MINUTE_DAYS   keep 1-minute rows this long (default 30)
+  PILOTLIGHT_AGENT_HOUR_DAYS     keep hourly rows this long (default 1825 = 5 years)
 """
 
 import csv
@@ -52,14 +52,14 @@ from urllib.parse import parse_qs, urlparse
 
 VERSION = "0.2.0"
 
-BIND = os.environ.get("PCSTATS_BIND", "0.0.0.0")
-PORT = int(os.environ.get("PCSTATS_PORT", "9876"))
-INTERVAL = float(os.environ.get("PCSTATS_INTERVAL", "2"))
-TOKEN = os.environ.get("PCSTATS_TOKEN", "")
-HISTORY_ON = os.environ.get("PCSTATS_HISTORY", "1") not in ("0", "false", "no", "off")
-HISTORY_DB = os.path.expanduser(os.environ.get("PCSTATS_HISTORY_DB", "~/.local/share/pcstats/history.db"))
-MINUTE_DAYS = float(os.environ.get("PCSTATS_MINUTE_DAYS", "30"))
-HOUR_DAYS = float(os.environ.get("PCSTATS_HOUR_DAYS", "1825"))
+BIND = os.environ.get("PILOTLIGHT_AGENT_BIND", "0.0.0.0")
+PORT = int(os.environ.get("PILOTLIGHT_AGENT_PORT", "9876"))
+INTERVAL = float(os.environ.get("PILOTLIGHT_AGENT_INTERVAL", "2"))
+TOKEN = os.environ.get("PILOTLIGHT_AGENT_TOKEN", "")
+HISTORY_ON = os.environ.get("PILOTLIGHT_AGENT_HISTORY", "1") not in ("0", "false", "no", "off")
+HISTORY_DB = os.path.expanduser(os.environ.get("PILOTLIGHT_AGENT_HISTORY_DB", "~/.local/share/pilot-light/history.db"))
+MINUTE_DAYS = float(os.environ.get("PILOTLIGHT_AGENT_MINUTE_DAYS", "30"))
+HOUR_DAYS = float(os.environ.get("PILOTLIGHT_AGENT_HOUR_DAYS", "1825"))
 
 # nvidia-smi fields we care about. Order matters: parsed positionally.
 NVIDIA_FIELDS = [
@@ -527,7 +527,7 @@ def qint(q, key, default):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = f"pcstats/{VERSION}"
+    server_version = f"pilot-light-agent/{VERSION}"
 
     def log_message(self, *args):  # keep the journal quiet
         pass
@@ -557,7 +557,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, SAMPLER.get())
         if path.startswith("/history") or path == "/export.csv":
             if RECORDER is None:
-                return self._json(404, {"error": "history disabled (PCSTATS_HISTORY=0)"})
+                return self._json(404, {"error": "history disabled (PILOTLIGHT_AGENT_HISTORY=0)"})
             if path == "/history/paths":
                 return self._json(200, {"paths": RECORDER.paths()})
             seconds = max(60, qint(q, "range", 3600))
@@ -590,7 +590,7 @@ def main():
         threading.Thread(target=server.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGTERM, on_term)  # systemd stop / PC shutdown
-    print(f"pcstats-agent {VERSION} on {BIND}:{PORT}, sampling every {INTERVAL}s, "
+    print(f"pilot-light-agent {VERSION} on {BIND}:{PORT}, sampling every {INTERVAL}s, "
           f"nvidia-smi: {SAMPLER.nvsmi or 'not found'}, history: {HISTORY_DB if RECORDER else 'off'}", flush=True)
     try:
         server.serve_forever()

@@ -6,7 +6,7 @@ import time
 import pygame
 import pygame.gfxdraw
 
-from pcwidget import Widget, arc_points, clamp, draw_arc, draw_poly, fit_text, mix
+from pilot_widget import Widget, arc_points, clamp, draw_arc, draw_poly, fit_text, mix
 
 LEVELS = {
     "warn": {"type": "num", "default": None, "label": "Warn at"},
