@@ -31,8 +31,13 @@ ctx (self.ctx) gives you:
   ctx.history(name)       deque of (wall_time, value), ~1/s, prefilled from the logger
   ctx.color(c)            theme key or hex -> (r, g, b)
   ctx.level_color(v, warn, crit, default="accent")
-  ctx.text(str, size, color, bold=False) -> cached Surface
+  ctx.text(str, size, color, bold=False) -> cached Surface (theme font; bold = the value font)
+  ctx.label_img(str, size, color="dim") -> a label styled by the theme (case, prefix, spacing, font)
+  ctx.theme               the active theme dict (colours + style keys, see config/themes/*.json)
   ctx.state               full /api/state dict (pc_on, alerts, extras...)
+
+Use self.panel(surf) for your background so the widget follows the theme's panel style
+(rounded / chamfered / outline / deco, plus optional HUD corner brackets).
 """
 
 import math
@@ -87,9 +92,9 @@ class Widget:
         return {"always": True, "pc_on": data, "no_data": not data,
                 "alert": alert, "no_alert": not alert}.get(mode, True)
 
-    def panel(self, surf, radius=14):
+    def panel(self, surf, radius=None):
         if self.opts.get("panel", True):
-            pygame.draw.rect(surf, self.ctx.color("panel"), self.rect, border_radius=radius)
+            draw_panel(self.ctx, surf, self.rect, radius)
 
     @classmethod
     def describe(cls):
@@ -150,9 +155,76 @@ def draw_arc(surf, color, cx, cy, r_out, r_in, a0, a1):
         pygame.gfxdraw.filled_circle(surf, int(x), int(y), int(rc), color)
 
 
-def fit_text(ctx, text, max_w, size, color, bold=False, min_size=10):
-    img = ctx.text(text, size, color, bold)
+def fit_text(ctx, text, max_w, size, color, bold=False, min_size=10, label=False):
+    render = (lambda sz: ctx.label_img(text, sz, color)) if label else (lambda sz: ctx.text(text, sz, color, bold))
+    img = render(size)
     while img.get_width() > max_w and size > min_size:
         size = int(size * 0.9)
-        img = ctx.text(text, size, color, bold)
+        img = render(size)
     return img
+
+
+# ------------------------------------------------------------------ themed panels
+
+def chamfer_points(rect, c):
+    x0, y0, x1, y1 = rect.left, rect.top, rect.right - 1, rect.bottom - 1
+    return [(x0 + c, y0), (x1, y0), (x1, y1 - c), (x1 - c, y1), (x0, y1), (x0, y0 + c)]
+
+
+def draw_panel(ctx, surf, rect, radius=None):
+    """Widget background in the theme's style. Solid colours only: cheap on a Pi Zero."""
+    th = ctx.theme
+    style = th.get("panel_style", "round")
+    fill = ctx.color("panel")
+    oc = ctx.color(th["outline"]) if th.get("outline") else None
+    ow = max(1, int(th.get("outline_w", 1)))
+    if style == "chamfer":
+        c = max(2, min(int(th.get("chamfer", 14)), rect.w // 4, rect.h // 4))
+        pts = chamfer_points(rect, c)
+        pygame.draw.polygon(surf, fill, pts)
+        if oc:
+            pygame.draw.polygon(surf, oc, pts, ow)
+    elif style == "outline":
+        pygame.draw.rect(surf, fill, rect)
+        if oc:
+            pygame.draw.rect(surf, oc, rect, ow)
+    elif style == "deco":
+        pygame.draw.rect(surf, fill, rect)
+        if oc:
+            pygame.draw.rect(surf, oc, rect, ow)
+            inner = rect.inflate(-10, -10)
+            pygame.draw.rect(surf, mix(fill, oc, 0.55), inner, 1)
+            for (x, y) in (inner.topleft, (inner.right - 1, inner.top),
+                           (inner.left, inner.bottom - 1), (inner.right - 1, inner.bottom - 1)):
+                d = 4
+                pygame.draw.polygon(surf, oc, [(x, y - d), (x + d, y), (x, y + d), (x - d, y)])
+            # stepped deco notches midway along the top and bottom rules
+            for y in (rect.top, rect.bottom - 1):
+                cx = rect.centerx
+                for i, w in enumerate((40, 26, 12)):
+                    yy = y + (i + 1) * 2 if y == rect.top else y - (i + 1) * 2
+                    pygame.draw.line(surf, mix(fill, oc, 0.9 - i * 0.2), (cx - w // 2, yy), (cx + w // 2, yy))
+    else:  # round
+        r = int(th.get("radius", 14) if radius is None else radius)
+        pygame.draw.rect(surf, fill, rect, border_radius=r)
+        if oc:
+            pygame.draw.rect(surf, oc, rect, ow, border_radius=r)
+    if th.get("brackets"):
+        bc = ctx.color(th.get("bracket_color", "accent"))
+        n = int(th.get("bracket_len", 16))
+        x0, y0, x1, y1 = rect.left, rect.top, rect.right - 1, rect.bottom - 1
+        corners = [((x0, y0), 1, 1), ((x1, y1), -1, -1)]  # HUD style: two opposite corners
+        if style != "chamfer":
+            corners += [((x1, y0), -1, 1), ((x0, y1), 1, -1)]
+        else:  # chamfer cuts TL/BR, so bracket the square corners instead
+            corners = [((x1, y0), -1, 1), ((x0, y1), 1, -1)]
+        for (x, y), sx, sy in corners:
+            pygame.draw.line(surf, bc, (x, y), (x + sx * n, y), 2)
+            pygame.draw.line(surf, bc, (x, y), (x, y + sy * n), 2)
+
+
+def segment_polys(cx, cy, r_out, r_in, a0=225.0, sweep=270.0, n=27, gap_deg=3.2):
+    """Separate arc segments for the 'segments' gauge style, start to end."""
+    step = sweep / n
+    return [arc_points(cx, cy, r_out, r_in, a0 - i * step, a0 - (i + 1) * step + gap_deg, step_deg=2.0)
+            for i in range(n)]

@@ -66,6 +66,9 @@ DEFAULT_THEME = {
     "accent": "#38bdf8", "accent2": "#a78bfa", "ok": "#34d399", "warn": "#fbbf24", "crit": "#f43f5e",
     "cold": "#38bdf8", "hot": "#f97316",
 }
+FONT_DIRS = [os.path.join(HERE, "fonts"), os.path.join(DATA_DIR, "fonts"), os.path.join(DATA_DIR, "media")]
+FONT_KEYS = ("font", "font_bold", "font_label", "value_scale", "label_scale", "label_case",
+             "label_prefix", "label_spacing")
 FONT_REG = [os.environ.get("PILOTLIGHT_FONT"), "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             "/usr/share/fonts/TTF/DejaVuSans.ttf", "/Library/Fonts/Arial Unicode.ttf"]
 FONT_BOLD = [os.environ.get("PILOTLIGHT_FONT_BOLD"), "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -103,8 +106,27 @@ class Ctx:
 
     # theme / colour
     def set_theme(self, theme):
-        self.theme = dict(DEFAULT_THEME)
-        self.theme.update(theme or {})
+        new = dict(DEFAULT_THEME)
+        new.update(theme or {})
+        if any(new.get(k) != self.theme.get(k) for k in FONT_KEYS):
+            self._fonts.clear()   # fonts/label style changed: drop every cached glyph surface
+            self._text.clear()
+        self.theme = new
+
+    def _font_path(self, role):
+        name = self.theme.get({"regular": "font", "bold": "font_bold", "label": "font_label"}[role])
+        if role == "label" and not name:
+            name = self.theme.get("font_bold") or self.theme.get("font")
+        if role == "bold" and not name:
+            name = None
+        if name:
+            if os.path.isabs(name) and os.path.isfile(name):
+                return name
+            for d in FONT_DIRS:
+                p = os.path.join(d, os.path.basename(name))
+                if os.path.isfile(p):
+                    return p
+        return self.font_bold if role in ("bold", "label") else self.font_reg
 
     def color(self, c):
         if isinstance(c, (tuple, list)):
@@ -124,30 +146,62 @@ class Ctx:
         return self.color(default)
 
     # text
-    def font(self, size, bold=False):
-        key = (size, bold)
+    def font(self, size, bold=False, role=None):
+        role = role or ("bold" if bold else "regular")
+        key = (size, role)
         f = self._fonts.get(key)
         if f is None:
-            path = self.font_bold if bold else self.font_reg
+            path = self._font_path(role)
             f = pygame.font.Font(path, size)
-            if bold and path is None:
+            if role != "regular" and path is None:
                 f.set_bold(True)
             self._fonts[key] = f
         return f
 
-    def text(self, s, size, color, bold=False):
-        size = max(6, int(size))
-        rgb = self.color(color)
-        key = (s, size, rgb, bold)
+    def _cache(self, key, make):
         img = self._text.get(key)
         if img is None:
-            img = self.font(size, bold).render(str(s), True, rgb)
+            img = make()
             self._text[key] = img
             if len(self._text) > 600:
                 self._text.popitem(last=False)
         else:
             self._text.move_to_end(key)
         return img
+
+    def text(self, s, size, color, bold=False):
+        """Bold = the theme's value font (big numbers, titles), scaled by value_scale."""
+        if bold:
+            size = size * float(self.theme.get("value_scale", 1))
+        size = max(6, int(size))
+        rgb = self.color(color)
+        return self._cache(("T", str(s), size, rgb, bold),
+                           lambda: self.font(size, bold).render(str(s), True, rgb))
+
+    def label_img(self, s, size, color="dim"):
+        """A label in the theme's label style: font, case, prefix, letter spacing."""
+        th = self.theme
+        s = str(s)
+        case = th.get("label_case", "upper")
+        s = s.upper() if case == "upper" else s.lower() if case == "lower" else s
+        s = (th.get("label_prefix") or "") + s
+        size = max(6, int(size * float(th.get("label_scale", 1))))
+        rgb = self.color(color)
+        sp = int(th.get("label_spacing", 0) or 0)
+
+        def make():
+            f = self.font(size, role="label")
+            if sp <= 0:
+                return f.render(s, True, rgb)
+            glyphs = [f.render(ch, True, rgb) for ch in s]
+            w = sum(g.get_width() for g in glyphs) + sp * (len(glyphs) - 1)
+            out = pygame.Surface((max(1, w), f.get_height()), pygame.SRCALPHA)
+            x = 0
+            for g in glyphs:
+                out.blit(g, (x, 0))
+                x += g.get_width() + sp
+            return out
+        return self._cache(("L", s, size, rgb, sp), make)
 
     # metrics
     def meta(self, name):
@@ -202,6 +256,96 @@ class Ctx:
                     self._hist[name].append((now, m["value"]))
 
 
+# ======================================================================== theme surfaces
+
+def build_background(ctx, size):
+    """Static backdrop for the theme, drawn once and cached: grid / hex / sunburst / grime."""
+    import math
+    import random
+    th = ctx.theme
+    w, h = size
+    surf = pygame.Surface(size).convert()
+    bg = ctx.color("bg")
+    surf.fill(bg)
+    style = th.get("bg_style", "flat")
+    k = float(th.get("bg_detail", 0.5))
+    line = lambda f: tuple(int(a + (b - a) * f) for a, b in zip(bg, ctx.color("accent")))  # noqa: E731
+    rnd = random.Random(42)
+    if style == "grid":
+        step = 32
+        for i, x in enumerate(range(0, w, step)):
+            pygame.draw.line(surf, line(k * (0.16 if i % 4 == 0 else 0.07)), (x, 0), (x, h))
+        for i, y in enumerate(range(0, h, step)):
+            pygame.draw.line(surf, line(k * (0.16 if i % 4 == 0 else 0.07)), (0, y), (w, y))
+    elif style == "hex":
+        r = 18
+        dx, dy = r * math.sqrt(3), r * 1.5
+        for row in range(int(h / dy) + 2):
+            for col in range(int(w / dx) + 2):
+                cx = col * dx + (dx / 2 if row % 2 else 0)
+                cy = row * dy
+                pts = [(cx + r * math.cos(math.radians(60 * i + 30)), cy + r * math.sin(math.radians(60 * i + 30)))
+                       for i in range(6)]
+                pygame.draw.polygon(surf, line(k * 0.1), pts, 1)
+    elif style == "sunburst":
+        cx, cy = w / 2, h * 1.15
+        rays = 48
+        for i in range(rays):
+            a0 = math.pi + math.pi * i / rays
+            a1 = a0 + math.pi / rays * 0.5
+            far = max(w, h) * 1.6
+            pts = [(cx, cy), (cx + far * math.cos(a0), cy + far * math.sin(a0)),
+                   (cx + far * math.cos(a1), cy + far * math.sin(a1))]
+            pygame.draw.polygon(surf, line(k * 0.09), pts)
+        for y in (6, 10, h - 11, h - 7):  # deco rules top and bottom
+            pygame.draw.line(surf, line(k * 0.5), (0, y), (w, y))
+    elif style == "grime":
+        dark = tuple(max(0, c - 6) for c in bg)
+        for _ in range(int(900 * k)):  # mottling
+            x, y = rnd.randrange(w), rnd.randrange(h)
+            rr = rnd.randint(8, 60)
+            f = rnd.uniform(0.0, 0.05) * k
+            pygame.draw.circle(surf, line(f) if rnd.random() < 0.5 else dark, (x, y), rr)
+        for _ in range(int(40 * k)):  # streaks / scratches
+            x = rnd.randrange(w)
+            pygame.draw.line(surf, line(k * 0.06), (x, rnd.randrange(h)), (x + rnd.randint(-30, 30), rnd.randrange(h)))
+        for _ in range(int(2500 * k)):  # film grain specks
+            v = rnd.choice((0.12, 0.2, -1))
+            surf.set_at((rnd.randrange(w), rnd.randrange(h)), line(v * k) if v > 0 else (0, 0, 0))
+    return surf
+
+
+def build_overlay(ctx, size):
+    """Multiply overlay: scanlines + vignette over everything. None when the theme has neither."""
+    th = ctx.theme
+    scan = float(th.get("scanlines", 0) or 0)
+    vig = float(th.get("vignette", 0) or 0)
+    if scan <= 0 and vig <= 0:
+        return None
+    w, h = size
+    out = pygame.Surface(size).convert()
+    out.fill((255, 255, 255))
+    if vig > 0:
+        sw, sh = 64, 38  # compute small, scale up smooth: fast even on a Zero
+        small = pygame.Surface((sw, sh)).convert()
+        for y in range(sh):
+            for x in range(sw):
+                dx, dy = (x + 0.5) / sw * 2 - 1, (y + 0.5) / sh * 2 - 1
+                d = (dx * dx + dy * dy) ** 0.5 / 1.414
+                f = max(0.0, (d - 0.35) / 0.65) ** 1.7
+                v = int(255 * (1 - vig * 0.85 * f))
+                small.set_at((x, y), (v, v, v))
+        out = pygame.transform.smoothscale(small, size).convert()
+    if scan > 0:
+        lines = pygame.Surface(size).convert()
+        lines.fill((255, 255, 255))
+        v = int(255 * (1 - scan * 0.6))
+        for y in range(0, h, 3):
+            pygame.draw.line(lines, (v, v, v), (0, y), (w, y))
+        out.blit(lines, (0, 0), special_flags=pygame.BLEND_MULT)
+    return out
+
+
 # ======================================================================== core link
 
 class Fetcher(threading.Thread):
@@ -236,7 +380,7 @@ class Fetcher(threading.Thread):
                     have = dict(self.layouts) if cfg_rev == self.cfg_rev else {}
                 for name in wanted:
                     if name and name not in have:
-                        path = "/api/layout" if name == BLANK_SCENE else "/api/layout?scene=" + quote(name)
+                        path = "/api/layout" if name == BLANK_SCENE else "/api/layout?resolved=1&scene=" + quote(name)
                         have[name] = self.get_json(path).get("layout")
                 have = {k: v for k, v in have.items() if k in wanted}
                 with self.lock:
@@ -351,6 +495,7 @@ def main():
     clock = pygame.time.Clock()
     built = {}               # scene -> {"rev", "layout", "widgets", "broken"}
     current = None
+    theme_key, backdrop, overlay = None, None, None
     shot_req = os.path.join(RUN_DIR, "shot.request")
     shot_png = os.path.join(RUN_DIR, "screen.png")
     last_shot = 0.0
@@ -401,6 +546,7 @@ def main():
             current = showing
             lay_now = built[current]["layout"]
             ctx.set_theme(lay_now.get("theme"))
+            theme_key = None  # rebuild backdrop/overlay for this scene's theme
             for w in built[current]["widgets"]:
                 w.on_show(t)  # restart one-shot animations / GIFs from frame 0
             print(f"showing '{current}' ({len(built[current]['widgets'])} widgets)", flush=True)
@@ -412,7 +558,12 @@ def main():
             logical = want_logical
             canvas = pygame.Surface(logical).convert() if need_sep else screen
 
-        canvas.fill(ctx.color("bg"))
+        key = (json.dumps(ctx.theme, sort_keys=True), logical)
+        if key != theme_key:
+            theme_key = key
+            backdrop = build_background(ctx, logical)
+            overlay = build_overlay(ctx, logical)
+        canvas.blit(backdrop, (0, 0))
         cur = built.get(current)
         ctx.update(state, dt)
         for i, w in enumerate(cur["widgets"] if cur else []):
@@ -428,6 +579,8 @@ def main():
                 pygame.draw.rect(canvas, ctx.color("crit"), w.rect, width=2, border_radius=10)
                 img = fit_text(ctx, f"{type(w).__name__}: {e}", w.rect.w - 12, 14, "crit")
                 canvas.blit(img, (w.rect.x + 6, w.rect.y + 6))
+        if overlay is not None:
+            canvas.blit(overlay, (0, 0), special_flags=pygame.BLEND_MULT)
         if not ok:
             img = ctx.text(err or "core offline", 18, "crit", bold=True)
             r = img.get_rect(midbottom=(logical[0] // 2, logical[1] - 8))

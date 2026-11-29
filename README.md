@@ -165,6 +165,34 @@ You want `k10temp`, `asusec`, `nct6798`. Give the PC a **fixed IP** (DHCP reserv
   The Pi's SD card only gets config saves and a few event rows a day (power on/off, alerts).
   The History tab says which copy you're looking at. CSV export works from either.
 
+### Themes
+
+![themes](docs/themes.png)
+
+**Screen → Theme**: one tap re-skins every scene. The presets live in `pi/config/themes/`:
+
+| Theme | Look | Inspired by |
+|---|---|---|
+| `pilot` | the default: clean, rounded, cyan/violet | |
+| `tactical` | amber HUD, chamfered panels, corner brackets, scan grid, scanlines, segmented gauges | the Arkham games' detective mode |
+| `knight` | cold steel-blue, hairline frames, condensed type, searchlight intro | The Dark Knight trilogy |
+| `noir` | red/amber, typewriter labels, grime, CRT scanlines, heavy vignette | The Batman (2022) |
+| `deco` | black and brass, double-ruled frames, sunburst, deco display type | Batman (1989) |
+
+* **Tweaks** (JSON, on top of the preset): any key from a theme file, such as colours,
+  `panel_style` (round / chamfer / outline / deco), `brackets`, `bg_style` (flat / grid / hex /
+  sunburst / grime), `vignette`, `scanlines`, `gauge_style` / `bar_style` (arc|solid / segments),
+  fonts, `label_prefix`, `label_spacing`, `intro` (bolt / searchlight).
+* **Your own theme:** copy a preset into `/var/lib/pilot-light/themes/<name>.json`. It appears in
+  the picker. A file with the same name as a shipped preset replaces it.
+* **Fonts:** bundled in `pi/display/fonts/` (OFL / Apache licences alongside). Upload your own
+  `.ttf` / `.otf` on the Media page and name it in `font`, `font_bold` or `font_label`.
+* **Searchlight emblem:** the intro's `emblem` option projects any uploaded PNG (with
+  transparency) as a silhouette in the light. **No DC artwork ships in this repo**: the bat-symbol
+  is a trademark, so bring your own image for your own panel.
+* **Cost on a Zero 2 W:** backgrounds are drawn once and cached. Scanlines plus vignette are one
+  extra full-screen blend per frame, a few milliseconds, well inside the 50 ms budget at 20 fps.
+
 ### Write your own widget
 Drop a `.py` file into `/var/lib/pilot-light/widgets/` and run `sudo systemctl restart pilot-light-display`.
 See the docstring in `pi/display/pilot_widget.py`. A broken plugin shows a red box; it can't take

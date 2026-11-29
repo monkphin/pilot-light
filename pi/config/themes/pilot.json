@@ -1,0 +1,28 @@
+{
+  "title": "Pilot (default)",
+  "description": "Clean dark dashboard, soft cyan and violet, rounded cards.",
+  "theme": {
+    "bg": "#04070c",
+    "panel": "#0c1320",
+    "track": "#1a2436",
+    "fg": "#e8eef8",
+    "dim": "#7d8ba3",
+    "accent": "#38bdf8",
+    "accent2": "#a78bfa",
+    "ok": "#34d399",
+    "warn": "#fbbf24",
+    "crit": "#f43f5e",
+    "cold": "#38bdf8",
+    "hot": "#f97316",
+    "outline": "",
+    "panel_style": "round",
+    "radius": 14,
+    "bg_style": "flat",
+    "vignette": 0,
+    "scanlines": 0,
+    "gauge_style": "arc",
+    "bar_style": "solid",
+    "label_case": "upper",
+    "intro": "bolt"
+  }
+}

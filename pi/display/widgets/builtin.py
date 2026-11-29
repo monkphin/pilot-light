@@ -6,7 +6,7 @@ import time
 import pygame
 import pygame.gfxdraw
 
-from pilot_widget import Widget, arc_points, clamp, draw_arc, draw_poly, fit_text, mix
+from pilot_widget import Widget, clamp, draw_arc, draw_poly, fit_text, mix, segment_polys
 
 LEVELS = {
     "warn": {"type": "num", "default": None, "label": "Warn at"},
@@ -30,7 +30,7 @@ class Value(Widget):
         self.panel(surf)
         v = ctx.value(o["metric"])
         col = ctx.level_color(v, o["warn"], o["crit"], default=o["color"])
-        lab = fit_text(ctx, ctx.label(o["metric"], o["label"]).upper(), r.w - 24, max(12, r.h // 7), "dim", bold=True)
+        lab = fit_text(ctx, ctx.label(o["metric"], o["label"]), r.w - 24, max(12, r.h // 7), "dim", label=True)
         surf.blit(lab, (r.x + 14, r.y + 10))
         num = fit_text(ctx, ctx.fmt(o["metric"]), r.w - 28, int(r.h * 0.5), col, bold=True)
         surf.blit(num, (r.right - 14 - num.get_width(), r.bottom - 8 - num.get_height()))
@@ -56,19 +56,27 @@ class Gauge(Widget):
         self.cx, self.cy = r.centerx, r.centery + int(r.h * 0.04)
         self.r_out = min(r.w, r.h) * 0.43
         self.r_in = self.r_out * (1 - clamp(float(self.opts["thickness"]), 0.03, 0.3) * 2)
-        self.track = arc_points(self.cx, self.cy, self.r_out, self.r_in, 225, -45)
+        self._segs = None
 
     def draw(self, surf, t):
         ctx, o = self.ctx, self.opts
         self.panel(surf)
-        draw_arc(surf, ctx.color("track"), self.cx, self.cy, self.r_out, self.r_in, 225, -45)
         v = ctx.value(o["metric"])
         lo, hi = float(o["min"]), float(o["max"])
         col = ctx.level_color(v, o["warn"], o["crit"], default=o["color"])
-        if v is not None and hi > lo:
-            f = clamp((v - lo) / (hi - lo), 0.0, 1.0)
+        f = clamp((v - lo) / (hi - lo), 0.0, 1.0) if (v is not None and hi > lo) else 0.0
+        if ctx.theme.get("gauge_style") == "segments":
+            if self._segs is None:
+                self._segs = segment_polys(self.cx, self.cy, self.r_out, self.r_in)
+            lit = round(f * len(self._segs)) if v is not None else 0
+            track = ctx.color("track")
+            for i, poly in enumerate(self._segs):
+                draw_poly(surf, col if i < lit else track, poly)
+        else:
+            draw_arc(surf, ctx.color("track"), self.cx, self.cy, self.r_out, self.r_in, 225, -45)
             if f > 0.005:
                 draw_arc(surf, col, self.cx, self.cy, self.r_out, self.r_in, 225, 225 - 270 * f)
+        if v is not None and hi > lo:
             # tick for the warn threshold
             if o["warn"] is not None:
                 fw = clamp((float(o["warn"]) - lo) / (hi - lo), 0, 1)
@@ -78,8 +86,8 @@ class Gauge(Widget):
                 pygame.draw.line(surf, ctx.color("warn"), p1, p2, 2)
         num = fit_text(ctx, ctx.fmt(o["metric"]), int(self.r_in * 1.6), int(self.r_in * 0.62), "fg", bold=True)
         surf.blit(num, num.get_rect(center=(self.cx, self.cy - self.r_in * 0.08)))
-        lab = fit_text(ctx, ctx.label(o["metric"], o["label"]).upper(), int(self.r_in * 1.4),
-                       max(12, int(self.r_in * 0.2)), "dim", bold=True)
+        lab = fit_text(ctx, ctx.label(o["metric"], o["label"]), int(self.r_in * 1.4),
+                       max(12, int(self.r_in * 0.2)), "dim", label=True)
         surf.blit(lab, lab.get_rect(center=(self.cx, self.cy + self.r_in * 0.42)))
         if o["sub"]:
             sub = ctx.text(ctx.fmt(o["sub"]), max(11, int(self.r_in * 0.2)), col)
@@ -104,20 +112,29 @@ class Bar(Widget):
         self.panel(surf, radius=10)
         pad = 10
         size = max(11, min(22, r.h // 3))
-        lab = ctx.text(ctx.label(o["metric"], o["label"]), size, "dim", bold=True)
+        lab = ctx.label_img(ctx.label(o["metric"], o["label"]), size, "dim")
         val = ctx.text(ctx.fmt(o["metric"]), size, "fg", bold=True)
         surf.blit(lab, (r.x + pad, r.y + pad // 2))
         surf.blit(val, (r.right - pad - val.get_width(), r.y + pad // 2))
         bar_h = max(4, r.h - lab.get_height() - pad * 2)
         track = pygame.Rect(r.x + pad, r.bottom - pad - bar_h, r.w - pad * 2, bar_h)
-        pygame.draw.rect(surf, ctx.color("track"), track, border_radius=bar_h // 2)
         v = ctx.value(o["metric"])
         lo, hi = float(o["min"]), float(o["max"])
-        if v is not None and hi > lo:
-            f = clamp((v - lo) / (hi - lo), 0, 1)
-            fill = track.copy()
-            fill.w = max(bar_h, int(track.w * f))
-            pygame.draw.rect(surf, ctx.level_color(v, o["warn"], o["crit"], o["color"]), fill, border_radius=bar_h // 2)
+        f = clamp((v - lo) / (hi - lo), 0, 1) if (v is not None and hi > lo) else 0.0
+        col = ctx.level_color(v, o["warn"], o["crit"], o["color"])
+        if ctx.theme.get("bar_style") == "segments":
+            n = max(4, track.w // 12)
+            sw = (track.w - (n - 1) * 3) / n
+            lit = round(f * n) if v is not None else 0
+            for i in range(n):
+                seg = pygame.Rect(int(track.x + i * (sw + 3)), track.y, max(1, int(sw)), track.h)
+                pygame.draw.rect(surf, col if i < lit else ctx.color("track"), seg)
+        else:
+            pygame.draw.rect(surf, ctx.color("track"), track, border_radius=bar_h // 2)
+            if v is not None and hi > lo:
+                fill = track.copy()
+                fill.w = max(bar_h, int(track.w * f))
+                pygame.draw.rect(surf, col, fill, border_radius=bar_h // 2)
 
 
 class Graph(Widget):
@@ -142,8 +159,7 @@ class Graph(Widget):
         r, ctx, o = self.rect, self.ctx, self.opts
         self.panel(surf)
         col = ctx.color(o["color"])
-        lab = ctx.text(f"{ctx.label(o['metric'], o['label']).upper()}  ·  {int(float(o['window_s']) // 60)} MIN",
-                       14, "dim", bold=True)
+        lab = ctx.label_img(f"{ctx.label(o['metric'], o['label'])}  ·  {int(float(o['window_s']) // 60)} min", 14, "dim")
         surf.blit(lab, (r.x + 14, r.y + 10))
         cur = ctx.text(ctx.fmt(o["metric"]), 22, "fg", bold=True)
         surf.blit(cur, (r.right - 14 - cur.get_width(), r.y + 6))
@@ -200,7 +216,7 @@ class Clock(Widget):
         tm = fit_text(ctx, time.strftime(o["format"], now), int(r.w * 0.6), int(r.h * 0.8), o["color"], bold=True)
         surf.blit(tm, tm.get_rect(midright=(r.right - 8, r.centery)))
         if o["date_format"]:
-            d = ctx.text(time.strftime(o["date_format"], now).upper(), max(11, r.h // 4), "dim", bold=True)
+            d = ctx.label_img(time.strftime(o["date_format"], now), max(11, r.h // 4), "dim")
             surf.blit(d, d.get_rect(midright=(r.right - 16 - tm.get_width(), r.centery + 2)))
 
 
@@ -276,7 +292,7 @@ class Status(Widget):
         title = self.opts["title"] or (st.get("hostname") or "PC").upper()
         a = ctx.text(title, 24, "fg", bold=True)
         surf.blit(a, a.get_rect(midleft=(x + 26, cy)))
-        b = ctx.text(text, 15, col, bold=True)
+        b = ctx.label_img(text, 15, col)
         bx = x + 40 + a.get_width()
         surf.blit(b, b.get_rect(midleft=(bx, cy + 1)))
         if agent and st.get("pc_uptime_s") is not None:
@@ -304,7 +320,7 @@ class Cores(Widget):
     def draw(self, surf, t):
         r, ctx, o = self.rect, self.ctx, self.opts
         self.panel(surf)
-        lab = ctx.text(o["label"], 14, "dim", bold=True)
+        lab = ctx.label_img(o["label"], 14, "dim")
         surf.blit(lab, (r.x + 14, r.y + 10))
         if o["metric"]:
             head = ctx.text(ctx.fmt(o["metric"]), 22, "fg", bold=True)
@@ -325,6 +341,7 @@ class Cores(Widget):
             self.smooth[i] += ((c or 0) - self.smooth[i]) * 0.25
             v = clamp(self.smooth[i], 0, 100) / 100
             x = area.x + i * (bw + gap)
-            pygame.draw.rect(surf, track, (x, area.y, bw, area.h), border_radius=3)
+            rad = 3 if ctx.theme.get("panel_style", "round") == "round" else 0
+            pygame.draw.rect(surf, track, (x, area.y, bw, area.h), border_radius=rad)
             hgt = max(3, int(area.h * v))
-            pygame.draw.rect(surf, mix(c1, c2, v), (x, area.bottom - hgt, bw, hgt), border_radius=3)
+            pygame.draw.rect(surf, mix(c1, c2, v), (x, area.bottom - hgt, bw, hgt), border_radius=rad)

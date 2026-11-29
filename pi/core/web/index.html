@@ -64,6 +64,11 @@ canvas#chart{width:100%;height:240px;display:block;background:var(--card);border
 .li:first-child{border-top:0}
 .li code{font-size:12px;word-break:break-all;color:var(--fg)}
 .li .val{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.theme{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:12px;margin:8px 0;cursor:pointer;background:var(--card2)}
+.theme.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.theme .sw{display:flex;flex:none;border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.theme .sw i{width:14px;height:34px;display:block}
+.theme b{display:block}
 .li img.thumb{width:56px;height:34px;object-fit:cover;border-radius:6px;background:#000;flex:none}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(10,15,24,.96);backdrop-filter:blur(8px);
   border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -127,6 +132,17 @@ nav button.on{color:var(--accent)}
 
   <section id="tab-screen" class="tab" hidden>
     <div class="card" style="margin-bottom:10px">
+      <h2 style="margin-top:0">Theme</h2>
+      <div id="themelist"></div>
+      <details>
+        <summary>Tweak the theme (JSON, applies on top of the preset)</summary>
+        <div class="muted">Any theme key: colours (bg, panel, accent…), panel_style (round / chamfer / outline / deco), brackets, bg_style (flat / grid / hex / sunburst / grime), vignette, scanlines, gauge_style (arc / segments), bar_style, font / font_bold / font_label (bundled or uploaded .ttf), label_prefix, label_spacing, intro (bolt / searchlight).</div>
+        <textarea id="th-ov" spellcheck="false" style="min-height:140px"></textarea>
+        <div class="row"><button id="th-ov-save" class="btn small">Save tweaks</button><button id="th-ov-clear" class="btn small">Clear tweaks</button></div>
+      </details>
+      <div id="thmsg" class="msg"></div>
+    </div>
+    <div class="card" style="margin-bottom:10px">
       <label class="field"><span>Scene you're editing</span><select id="sc-sel"></select></label>
       <div class="muted" id="sc-showing" style="margin:4px 0 8px"></div>
       <div class="row">
@@ -179,7 +195,7 @@ nav button.on{color:var(--accent)}
     <button id="l-save" class="btn primary">Save layout</button>
     <div id="lmsg" class="msg"></div>
     <h2>Media <span class="muted">GIF · WebP · PNG · JPG, max 25 MB</span></h2>
-    <label class="btn" style="margin-top:0">Upload image or GIF<input id="m-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden></label>
+    <label class="btn" style="margin-top:0">Upload image, GIF or font<input id="m-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp,.ttf,.otf,font/ttf,font/otf" hidden></label>
     <div id="mmsg2" class="msg"></div>
     <div id="medialist" class="list"></div>
     <details>
@@ -423,12 +439,13 @@ function chart(h) {
 async function loadScreenTab(scene) {
   refreshShot();
   try {
-    const [sc, cat, media] = await Promise.all([api("/api/scenes"), api("/api/widgets").catch(() => []), api("/api/media"), loadMetrics()]);
-    S.scenes = sc; S.catalog = cat; S.media = media;
+    const [sc, cat, media, themes] = await Promise.all([api("/api/scenes"), api("/api/widgets").catch(() => []), api("/api/media"), api("/api/themes"), loadMetrics()]);
+    S.scenes = sc; S.catalog = cat; S.media = media; S.themes = themes;
     S.scene = scene || (S.scene && sc.scenes.includes(S.scene) ? S.scene : sc.showing);
     const lay = await api("/api/layout?scene=" + encodeURIComponent(S.scene));
     S.layout = lay.layout;
   } catch (e) { say($("#lmsg"), e.message); return; }
+  renderThemes();
   renderScenes();
   renderMedia();
   $("#w-type").innerHTML = S.catalog.map(c => `<option value="${esc(c.name)}">${esc(c.title)}</option>`).join("");
@@ -491,12 +508,36 @@ $("#sc-del").onclick = async () => {
   catch (e) { say($("#scmsg"), e.message); }
 };
 
+/* themes */
+function renderThemes() {
+  const t = S.themes;
+  $("#themelist").innerHTML = t.themes.map(x => `<div class="theme ${x.id === t.current ? "on" : ""}" data-theme="${esc(x.id)}">
+      <span class="sw">${x.swatch.map(c => `<i style="background:${esc(c)}"></i>`).join("")}</span>
+      <span><b>${esc(x.title)}${x.id === t.current ? " ✓" : ""}</b><span class="muted">${esc(x.description)}</span></span>
+    </div>`).join("");
+  $$("[data-theme]").forEach(el => el.onclick = async () => {
+    try {
+      await api("/api/scenes/config", { method: "PUT", body: { ...S.scenes.cfg, theme: el.dataset.theme } });
+      say($("#thmsg"), "Theme applied to every scene. The screen switches in a second.", true);
+      await loadScreenTab(S.scene); setTimeout(refreshShot, 2000);
+    } catch (e) { say($("#thmsg"), e.message); }
+  });
+  $("#th-ov").value = JSON.stringify(t.overrides || {}, null, 2);
+}
+$("#th-ov-save").onclick = async () => {
+  let ov; try { ov = JSON.parse($("#th-ov").value || "{}"); } catch (e) { return say($("#thmsg"), "Invalid JSON: " + e.message); }
+  try { await api("/api/scenes/config", { method: "PUT", body: { ...S.scenes.cfg, theme_overrides: ov } }); say($("#thmsg"), "Tweaks saved.", true); await loadScreenTab(S.scene); setTimeout(refreshShot, 2000); }
+  catch (e) { say($("#thmsg"), e.message); }
+};
+$("#th-ov-clear").onclick = () => { $("#th-ov").value = "{}"; $("#th-ov-save").click(); };
+
 /* media */
+const isFont = n => /\.(ttf|otf)$/i.test(n);
 function renderMedia() {
   $("#medialist").innerHTML = (S.media || []).map(m => `<div class="li">
-      <img class="thumb" src="/api/media/file?name=${encodeURIComponent(m.name)}" alt="" loading="lazy">
+      ${isFont(m.name) ? `<span class="thumb" style="width:56px;text-align:center;font-weight:700">Aa</span>` : `<img class="thumb" src="/api/media/file?name=${encodeURIComponent(m.name)}" alt="" loading="lazy">`}
       <span style="flex:1;min-width:0"><code>${esc(m.name)}</code><br><span class="muted">${(m.size / 1048576).toFixed(1)} MB${m.frames > 1 ? ` · ${m.frames} frames · ${m.duration_s}s` : ""}${m.dims ? ` · ${m.dims[0]}×${m.dims[1]}` : ""}</span></span>
-      <span class="row" style="flex-wrap:nowrap"><button class="btn small" data-full="${esc(m.name)}">Full screen</button><button class="btn small danger" data-mdel="${esc(m.name)}">✕</button></span>
+      <span class="row" style="flex-wrap:nowrap">${isFont(m.name) ? `<span class="muted">font: use in theme tweaks</span>` : `<button class="btn small" data-full="${esc(m.name)}">Full screen</button>`}<button class="btn small danger" data-mdel="${esc(m.name)}">✕</button></span>
     </div>`).join("") || `<div class="li muted">No files yet</div>`;
   $$("[data-mdel]").forEach(b => b.onclick = async () => {
     if (!confirm(`Delete ${b.dataset.mdel}? Widgets using it will show 'missing file'.`)) return;
@@ -545,7 +586,7 @@ function inputFor(spec, val, set) {
   const t = spec.type || "str";
   if (t === "metric" || t === "choice" || t === "media") {
     el = document.createElement("select");
-    const choices = t === "metric" ? ["", ...Object.keys(S.metrics)] : t === "media" ? ["", ...(S.media || []).map(m => m.name)] : (spec.choices || []);
+    const choices = t === "metric" ? ["", ...Object.keys(S.metrics)] : t === "media" ? ["", ...(S.media || []).filter(m => !isFont(m.name)).map(m => m.name)] : (spec.choices || []);
     el.innerHTML = choices.map(c => `<option value="${esc(c)}">${esc(c === "" ? "(none)" : (t === "metric" ? (S.metrics[c].label || c) + " · " + c : c))}</option>`).join("");
     if (val != null && !choices.includes(val)) el.insertAdjacentHTML("beforeend", `<option value="${esc(val)}">${esc(val)} (missing)</option>`);
     el.value = val ?? "";
@@ -577,7 +618,7 @@ function renderWidgets() {
   $("#l-raw").value = JSON.stringify(S.layout, null, 2);
   let dl = $("#themekeys");
   if (!dl) { dl = document.createElement("datalist"); dl.id = "themekeys"; document.body.append(dl); }
-  dl.innerHTML = Object.keys(S.layout.theme || {}).map(k => `<option value="${esc(k)}">`).join("");
+  dl.innerHTML = ["fg", "dim", "accent", "accent2", "ok", "warn", "crit", "cold", "hot", "panel", "track", "bg"].map(k => `<option value="${esc(k)}">`).join("");
   const list = $("#wlist"); list.innerHTML = "";
   ws.forEach((w, i) => {
     const cat = catalogFor(w.type);

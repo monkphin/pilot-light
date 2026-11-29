@@ -165,20 +165,6 @@
         600
       ],
       "fps": 20,
-      "theme": {
-        "bg": "#04070c",
-        "panel": "#0c1320",
-        "track": "#1a2436",
-        "fg": "#e8eef8",
-        "dim": "#7d8ba3",
-        "accent": "#38bdf8",
-        "accent2": "#a78bfa",
-        "ok": "#34d399",
-        "warn": "#fbbf24",
-        "crit": "#f43f5e",
-        "cold": "#38bdf8",
-        "hot": "#f97316"
-      },
       "widgets": [
         {
           "type": "particles",
@@ -325,20 +311,6 @@
         600
       ],
       "fps": 30,
-      "theme": {
-        "bg": "#04070c",
-        "panel": "#0c1320",
-        "track": "#1a2436",
-        "fg": "#e8eef8",
-        "dim": "#7d8ba3",
-        "accent": "#38bdf8",
-        "accent2": "#a78bfa",
-        "ok": "#34d399",
-        "warn": "#fbbf24",
-        "crit": "#f43f5e",
-        "cold": "#38bdf8",
-        "hot": "#f97316"
-      },
       "widgets": [
         {
           "type": "surge",
@@ -364,6 +336,8 @@
     "saver_scene": "",
     "saver_every_min": 30,
     "saver_for_s": 20,
-    "pixel_shift": false
+    "pixel_shift": false,
+    "theme": "pilot",
+    "theme_overrides": {}
   }
 }

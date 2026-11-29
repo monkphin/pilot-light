@@ -235,9 +235,37 @@ DEFAULT_SCENE_CFG = {
     "intro_scene": "", "intro_s": 0, "intro_delay_s": 1.5,
     # screen care: a periodic saver scene and/or a slow few-pixel shift of the whole picture
     "saver_scene": "", "saver_every_min": 30, "saver_for_s": 20, "pixel_shift": False,
+    # look: a preset from config/themes (or <data>/themes), plus your own tweaks on top
+    "theme": "pilot", "theme_overrides": {},
 }
 BLANK_SCENE = "__blank__"  # shown during the intro delay while the panel powers up
-MEDIA_EXT = (".gif", ".png", ".jpg", ".jpeg", ".webp")
+MEDIA_EXT = (".gif", ".png", ".jpg", ".jpeg", ".webp", ".ttf", ".otf")
+FONT_EXT = (".ttf", ".otf")
+
+
+def load_themes():
+    """Theme presets: shipped ones in config/themes, yours in <data>/themes (same file name wins)."""
+    out = {}
+    for d in (os.path.join(DEFAULTS_DIR, "themes"), os.path.join(DATA_DIR, "themes")):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError:
+            continue
+        for n in names:
+            if n.endswith(".json"):
+                t = read_json(os.path.join(d, n), None)
+                if isinstance(t, dict) and isinstance(t.get("theme"), dict):
+                    out[n[:-5]] = t
+    return out
+
+
+def resolve_theme(scene_cfg, layout_theme=None):
+    themes = load_themes()
+    preset = themes.get(scene_cfg.get("theme") or "pilot") or themes.get("pilot") or {"theme": {}}
+    merged = dict(preset["theme"])
+    merged.update(scene_cfg.get("theme_overrides") or {})
+    merged.update(layout_theme or {})  # a single scene can still override (raw JSON editor)
+    return merged
 MEDIA_MAX_BYTES = 25 * 1024 * 1024
 
 
@@ -270,6 +298,14 @@ def validate_scene_cfg(c, scenes):
     out["saver_every_min"] = max(0, int(_num(c.get("saver_every_min", 30), "saver_every_min")))
     out["saver_for_s"] = max(5, min(600, int(_num(c.get("saver_for_s", 20), "saver_for_s"))))
     out["pixel_shift"] = bool(c.get("pixel_shift", False))
+    th = str(c.get("theme", "pilot") or "pilot")
+    if th not in load_themes():
+        raise ValueError(f"no theme called {th!r}")
+    out["theme"] = th
+    ov = c.get("theme_overrides", {}) or {}
+    if not isinstance(ov, dict):
+        raise ValueError("theme_overrides must be an object")
+    out["theme_overrides"] = ov
     return out
 
 
@@ -305,7 +341,7 @@ def media_name(name):
     name = os.path.basename(str(name or "")).strip().replace(" ", "_")
     if not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", name) or name.startswith(".") \
             or not name.lower().endswith(MEDIA_EXT):
-        raise ValueError("file name: letters, digits, . _ - only, ending .gif .png .jpg .jpeg or .webp")
+        raise ValueError("file name: letters, digits, . _ - only, ending .gif .png .jpg .jpeg .webp .ttf or .otf")
     return name
 
 
@@ -1114,17 +1150,40 @@ class Handler(BaseHTTPRequestHandler):
     def r_layout_get(self, q):
         scenes = self.app.cfg.ui["scenes"]
         want = (q.get("scene") or [None])[0]
-        if want is not None:  # the phone editor asking for a specific scene
+        resolved = (q.get("resolved") or ["0"])[0] == "1"
+        sc = self.app.cfg.ui["scene_cfg"]
+        if want is not None:  # the editor (raw) or the display preloading a scene (resolved)
             if want not in scenes:
                 return self._err(404, f"no scene called {want!r}")
-            return self._json(200, {"rev": self.app.layout_rev(), "scene": want, "layout": scenes[want]})
+            lay = scenes[want]
+            if resolved:
+                lay = {**lay, "theme": resolve_theme(sc, lay.get("theme"))}
+            return self._json(200, {"rev": self.app.layout_rev(), "scene": want, "layout": lay})
         name = self.app.showing_scene()  # the display asking what to show
         if name == BLANK_SCENE:
-            base = scenes[self.app.cfg.ui["scene_cfg"]["active"]]
+            base = scenes[sc["active"]]
             return self._json(200, {"rev": self.app.layout_rev(), "scene": name,
-                                    "layout": {"size": base.get("size", [1024, 600]), "theme": base.get("theme", {}),
+                                    "layout": {"size": base.get("size", [1024, 600]),
+                                               "theme": resolve_theme(sc, base.get("theme")),
                                                "fps": 10, "widgets": []}})
-        self._json(200, {"rev": self.app.layout_rev(), "scene": name, "layout": scenes[name]})
+        lay = scenes[name]
+        self._json(200, {"rev": self.app.layout_rev(), "scene": name,
+                         "layout": {**lay, "theme": resolve_theme(sc, lay.get("theme"))}})
+
+    def r_themes(self, q):
+        themes = load_themes()
+        sc = self.app.cfg.ui["scene_cfg"]
+        out = []
+        for tid, t in themes.items():
+            th = t["theme"]
+            out.append({"id": tid, "title": t.get("title", tid), "description": t.get("description", ""),
+                        "swatch": [th.get(k) for k in ("bg", "panel", "accent", "accent2", "fg", "crit") if th.get(k)],
+                        "font": th.get("font_bold") or th.get("font") or ""})
+        order = ["pilot", "tactical", "knight", "noir", "deco"]
+        out.sort(key=lambda x: (order.index(x["id"]) if x["id"] in order else 99, x["title"]))
+        self._json(200, {"themes": out, "current": sc.get("theme", "pilot"),
+                         "overrides": sc.get("theme_overrides") or {},
+                         "resolved": resolve_theme(sc)})
 
     def r_layout_put(self, q):
         body = self._body()
@@ -1204,7 +1263,7 @@ class Handler(BaseHTTPRequestHandler):
         for n in sorted(os.listdir(d)):
             if n.lower().endswith(MEDIA_EXT) and not n.startswith("."):
                 st = os.stat(os.path.join(d, n))
-                info = media_info(os.path.join(d, n)) or {}
+                info = {} if n.lower().endswith(FONT_EXT) else (media_info(os.path.join(d, n)) or {})
                 items.append({"name": n, "size": st.st_size, "mtime": st.st_mtime,
                               "frames": info.get("frames"), "duration_s": info.get("duration_s"),
                               "dims": info.get("size")})
@@ -1219,9 +1278,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._err(413, f"too big: {n // 1048576} MB (max {MEDIA_MAX_BYTES // 1048576} MB)")
         data = self.rfile.read(n)
         sig = data[:12]
-        if not (sig.startswith(b"GIF8") or sig.startswith(b"\x89PNG") or sig.startswith(b"\xff\xd8")
-                or (sig[:4] == b"RIFF" and sig[8:12] == b"WEBP")):
-            return self._err(400, "that isn't a GIF, PNG, JPEG or WebP file")
+        is_font = name.lower().endswith(FONT_EXT)
+        ok_sig = (sig[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true")) if is_font else (
+            sig.startswith(b"GIF8") or sig.startswith(b"\x89PNG") or sig.startswith(b"\xff\xd8")
+            or (sig[:4] == b"RIFF" and sig[8:12] == b"WEBP"))
+        if not ok_sig:
+            return self._err(400, "that isn't a valid font file" if is_font else "that isn't a GIF, PNG, JPEG or WebP file")
         d = self._media_dir()
         tmp = os.path.join(d, f".{name}.part")
         with open(tmp, "wb") as f:
@@ -1249,7 +1311,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._err(404, "no such file")
         ext = name.rsplit(".", 1)[-1].lower()
         ctype = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
-                 "webp": "image/webp"}[ext]
+                 "webp": "image/webp", "ttf": "font/ttf", "otf": "font/otf"}[ext]
         with open(path, "rb") as f:
             self._send(200, f.read(), ctype)
 
@@ -1395,6 +1457,7 @@ ROUTES = {
     ("POST", "/api/scenes/copy"): Handler.r_scenes_copy,
     ("POST", "/api/scenes/delete"): Handler.r_scenes_delete,
     ("POST", "/api/scenes/intro-test"): Handler.r_intro_test,
+    ("GET", "/api/themes"): Handler.r_themes,
     ("GET", "/api/media"): Handler.r_media_list,
     ("POST", "/api/media/upload"): Handler.r_media_upload,
     ("POST", "/api/media/delete"): Handler.r_media_delete,

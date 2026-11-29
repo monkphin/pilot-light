@@ -34,7 +34,7 @@ rm -rf "$APP.old"
 chmod 755 "$APP/core/panel_core.py" "$APP/display/panel_display.py"
 
 echo "==> Data dir $DATA"
-install -d -o pilotlight -g pilotlight -m 0750 "$DATA" "$DATA/ssh" "$DATA/widgets" "$DATA/media"
+install -d -o pilotlight -g pilotlight -m 0750 "$DATA" "$DATA/ssh" "$DATA/widgets" "$DATA/media" "$DATA/themes" "$DATA/fonts"
 
 echo "==> Helper command: pilot-light"
 cat > /usr/local/bin/pilot-light <<'EOF'

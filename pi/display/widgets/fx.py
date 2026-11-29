@@ -105,7 +105,8 @@ class Coolant(Widget):
         r = self.rect
         loop_w = int(r.w * 0.46)
         self.loop_rect = pygame.Rect(r.x + 22, r.y + 44, loop_w - 30, r.h - 66)
-        self.path = rounded_loop(self.loop_rect, 34)
+        self._rad = 34
+        self.path = rounded_loop(self.loop_rect, self._rad)
         self.offset = 0.0
         self.text_x = r.x + loop_w + 8
 
@@ -114,6 +115,11 @@ class Coolant(Widget):
         return self.ctx.value(m) if m else None
 
     def update(self, dt, t):
+        rad = 34 if self.ctx.theme.get("panel_style", "round") in ("round", "deco") else 10
+        if rad != self._rad:  # keep the bubbles on the pipe when the theme changes its corners
+            self._rad = rad
+            self.path = rounded_loop(self.loop_rect, rad)
+            self.offset %= len(self.path)
         f = clamp((self._v("flow") or 0) / max(1.0, float(self.opts["flow_max"])), 0, 1.5)
         self.offset = (self.offset + dt * (10 + 160 * f) / 3.0) % len(self.path)  # points/s (3 px each)
 
@@ -132,12 +138,13 @@ class Coolant(Widget):
             else:
                 pipe_col = lerp_color(ctx.color("ok"), ctx.color("hot"), (f - 0.5) * 2)
 
-        title = ctx.text(o["title"], 14, "dim", bold=True)
+        title = ctx.label_img(o["title"], 14, "dim")
         surf.blit(title, (r.x + 14, r.y + 10))
 
         # pipe
-        pygame.draw.rect(surf, mix(pipe_col, ctx.color("panel"), 0.6), self.loop_rect, width=14, border_radius=34)
-        pygame.draw.rect(surf, mix(pipe_col, ctx.color("panel"), 0.2), self.loop_rect, width=2, border_radius=34)
+        rad = self._rad
+        pygame.draw.rect(surf, mix(pipe_col, ctx.color("panel"), 0.6), self.loop_rect, width=14, border_radius=rad)
+        pygame.draw.rect(surf, mix(pipe_col, ctx.color("panel"), 0.2), self.loop_rect, width=2, border_radius=rad)
         # bubbles
         n = len(self.path)
         flowing = (self._v("flow") or 0) > 0
@@ -174,7 +181,7 @@ class Coolant(Widget):
         row_h = (r.bottom - 14 - y) / max(len(rows), 3)
         y += ((r.bottom - 14 - y) - row_h * len(rows)) / 2
         for label, val, col in rows:
-            lab = ctx.text(label, 13, "dim", bold=True)
+            lab = ctx.label_img(label, 13, "dim")
             surf.blit(lab, (self.text_x, y + row_h / 2 - lab.get_height() / 2))
             v = fit_text(ctx, val, r.right - self.text_x - 80, int(min(34, row_h * 0.7)), col, bold=True)
             surf.blit(v, (r.right - 16 - v.get_width(), y + row_h / 2 - v.get_height() / 2))
