@@ -1,0 +1,369 @@
+{
+  "metrics": {
+    "cpu_temp": {
+      "label": "CPU",
+      "path": "summary/cpu_temp",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "ccd1_temp": {
+      "label": "CCD1",
+      "path": "hwmon/k10temp/Tccd1/value",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "ccd2_temp": {
+      "label": "CCD2",
+      "path": "hwmon/k10temp/Tccd2/value",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "cpu_load": {
+      "label": "CPU load",
+      "path": "summary/cpu_load",
+      "unit": "%",
+      "decimals": 0
+    },
+    "gpu_temp": {
+      "label": "GPU",
+      "path": "summary/gpu_temp",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "gpu_load": {
+      "label": "GPU load",
+      "path": "summary/gpu_load",
+      "unit": "%",
+      "decimals": 0
+    },
+    "gpu_power": {
+      "label": "GPU power",
+      "path": "summary/gpu_power_w",
+      "unit": "W",
+      "decimals": 0
+    },
+    "vram": {
+      "label": "VRAM",
+      "path": "summary/gpu_mem_pct",
+      "unit": "%",
+      "decimals": 0
+    },
+    "mem": {
+      "label": "RAM",
+      "path": "summary/mem_pct",
+      "unit": "%",
+      "decimals": 0
+    },
+    "vrm_temp": {
+      "label": "VRM",
+      "path": "hwmon/asusec/VRM/value",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "chipset": {
+      "label": "Chipset",
+      "path": "hwmon/asusec/Chipset/value",
+      "unit": "°C",
+      "decimals": 0
+    },
+    "water_temp": {
+      "label": "Coolant",
+      "path": "hwmon/highflownext/Coolant temp/value",
+      "unit": "°C",
+      "decimals": 1,
+      "note": "Aqua Computer High Flow NEXT over USB (kernel driver aquacomputer_d5next). Verify the exact label in Setup > Sensors."
+    },
+    "water_flow": {
+      "label": "Flow",
+      "path": "hwmon/highflownext/Flow [dL/h]/value",
+      "unit": "L/h",
+      "decimals": 0,
+      "scale": 0.1,
+      "note": "High Flow NEXT reports decilitres/hour; scale 0.1 gives L/h. Verify label and units in Setup > Sensors."
+    },
+    "loop_heat": {
+      "label": "Loop heat",
+      "path": "hwmon/highflownext/Dissipated power/value",
+      "unit": "W",
+      "decimals": 0,
+      "note": "High Flow NEXT's estimate of heat the loop is carrying."
+    },
+    "tsensor": {
+      "label": "T_Sensor",
+      "path": "hwmon/asusec/T_Sensor/value",
+      "unit": "°C",
+      "decimals": 1,
+      "note": "Only if a 10k thermistor (e.g. the XSPC one) is plugged into the board's T_SENSOR/W_IN header for BIOS fan curves."
+    },
+    "pump_rpm": {
+      "label": "Pump",
+      "path": "",
+      "unit": "rpm",
+      "decimals": 0,
+      "note": "UNMAPPED: find your pump's fan header in Setup > Sensors and map it here. The pump alert does nothing until you do."
+    },
+    "net_down": {
+      "label": "Down",
+      "path": "summary/net_rx_bps",
+      "unit": "MB/s",
+      "decimals": 1,
+      "scale": 1e-06,
+      "log": false
+    }
+  },
+  "alerts": [
+    {
+      "name": "Flow low",
+      "metric": "water_flow",
+      "op": "<",
+      "value": 60,
+      "for_s": 10,
+      "action": "notify",
+      "enabled": true
+    },
+    {
+      "name": "Pump stopped",
+      "metric": "pump_rpm",
+      "op": "<",
+      "value": 500,
+      "for_s": 10,
+      "action": "notify",
+      "enabled": true
+    },
+    {
+      "name": "Coolant hot",
+      "metric": "water_temp",
+      "op": ">",
+      "value": 45,
+      "for_s": 30,
+      "action": "notify",
+      "enabled": true
+    },
+    {
+      "name": "Coolant critical",
+      "metric": "water_temp",
+      "op": ">",
+      "value": 55,
+      "for_s": 15,
+      "action": "shutdown",
+      "enabled": false
+    },
+    {
+      "name": "CPU critical",
+      "metric": "cpu_temp",
+      "op": ">",
+      "value": 90,
+      "for_s": 20,
+      "action": "notify",
+      "enabled": true
+    }
+  ],
+  "scenes": {
+    "default": {
+      "size": [
+        1024,
+        600
+      ],
+      "fps": 20,
+      "theme": {
+        "bg": "#04070c",
+        "panel": "#0c1320",
+        "track": "#1a2436",
+        "fg": "#e8eef8",
+        "dim": "#7d8ba3",
+        "accent": "#38bdf8",
+        "accent2": "#a78bfa",
+        "ok": "#34d399",
+        "warn": "#fbbf24",
+        "crit": "#f43f5e",
+        "cold": "#38bdf8",
+        "hot": "#f97316"
+      },
+      "widgets": [
+        {
+          "type": "particles",
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 600,
+          "opts": {
+            "metric": "gpu_load",
+            "count": 40
+          }
+        },
+        {
+          "type": "status",
+          "x": 16,
+          "y": 10,
+          "w": 700,
+          "h": 44,
+          "opts": {}
+        },
+        {
+          "type": "clock",
+          "x": 760,
+          "y": 6,
+          "w": 248,
+          "h": 52,
+          "opts": {}
+        },
+        {
+          "type": "gauge",
+          "x": 16,
+          "y": 64,
+          "w": 236,
+          "h": 236,
+          "opts": {
+            "metric": "cpu_temp",
+            "min": 25,
+            "max": 95,
+            "warn": 75,
+            "crit": 85,
+            "sub": "cpu_load"
+          }
+        },
+        {
+          "type": "gauge",
+          "x": 264,
+          "y": 64,
+          "w": 236,
+          "h": 236,
+          "opts": {
+            "metric": "gpu_temp",
+            "min": 25,
+            "max": 90,
+            "warn": 70,
+            "crit": 80,
+            "sub": "gpu_load",
+            "color": "accent2"
+          }
+        },
+        {
+          "type": "coolant",
+          "x": 512,
+          "y": 64,
+          "w": 496,
+          "h": 236,
+          "opts": {
+            "temp_in": "water_temp",
+            "temp_out": "",
+            "flow": "water_flow",
+            "pump": "pump_rpm",
+            "heat": "loop_heat",
+            "flow_max": 250
+          }
+        },
+        {
+          "type": "value",
+          "x": 16,
+          "y": 312,
+          "w": 236,
+          "h": 96,
+          "opts": {
+            "metric": "gpu_power",
+            "warn": 380,
+            "crit": 420
+          }
+        },
+        {
+          "type": "value",
+          "x": 264,
+          "y": 312,
+          "w": 236,
+          "h": 96,
+          "opts": {
+            "metric": "vram"
+          }
+        },
+        {
+          "type": "value",
+          "x": 512,
+          "y": 312,
+          "w": 240,
+          "h": 96,
+          "opts": {
+            "metric": "mem"
+          }
+        },
+        {
+          "type": "value",
+          "x": 764,
+          "y": 312,
+          "w": 244,
+          "h": 96,
+          "opts": {
+            "metric": "vrm_temp",
+            "warn": 80,
+            "crit": 95
+          }
+        },
+        {
+          "type": "cores",
+          "x": 16,
+          "y": 420,
+          "w": 484,
+          "h": 164,
+          "opts": {}
+        },
+        {
+          "type": "graph",
+          "x": 512,
+          "y": 420,
+          "w": 496,
+          "h": 164,
+          "opts": {
+            "metric": "water_temp",
+            "window_s": 600,
+            "color": "cold"
+          }
+        }
+      ]
+    },
+    "intro": {
+      "size": [
+        1024,
+        600
+      ],
+      "fps": 30,
+      "theme": {
+        "bg": "#04070c",
+        "panel": "#0c1320",
+        "track": "#1a2436",
+        "fg": "#e8eef8",
+        "dim": "#7d8ba3",
+        "accent": "#38bdf8",
+        "accent2": "#a78bfa",
+        "ok": "#34d399",
+        "warn": "#fbbf24",
+        "crit": "#f43f5e",
+        "cold": "#38bdf8",
+        "hot": "#f97316"
+      },
+      "widgets": [
+        {
+          "type": "surge",
+          "x": 0,
+          "y": 0,
+          "w": 1024,
+          "h": 600,
+          "opts": {
+            "panel": false
+          }
+        }
+      ]
+    }
+  },
+  "scene_cfg": {
+    "active": "default",
+    "rotate": [],
+    "rotate_s": 60,
+    "alert_scene": "",
+    "intro_scene": "intro",
+    "intro_s": 0,
+    "intro_delay_s": 1.5,
+    "saver_scene": "",
+    "saver_every_min": 30,
+    "saver_for_s": 20,
+    "pixel_shift": false
+  }
+}

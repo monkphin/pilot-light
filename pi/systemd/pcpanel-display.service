@@ -1,0 +1,19 @@
+[Unit]
+Description=pcpanel display (7" screen renderer)
+After=pcpanel-core.service systemd-user-sessions.service
+Wants=pcpanel-core.service
+
+[Service]
+Type=simple
+User=pcpanel
+Group=pcpanel
+SupplementaryGroups=video render input
+Environment=SDL_VIDEODRIVER=kmsdrm PCPANEL_CORE=http://127.0.0.1:80 PCPANEL_RUN=/run/pcpanel PCPANEL_DATA=/var/lib/pcpanel
+ExecStart=/usr/bin/python3 /opt/pcpanel/display/panel_display.py
+Restart=always
+RestartSec=3
+# animations matter less than the core
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

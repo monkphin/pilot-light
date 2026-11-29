@@ -1,0 +1,37 @@
+{
+  "listen": {
+    "host": "0.0.0.0",
+    "port": 80
+  },
+  "pc": {
+    "host": "192.168.1.50",
+    "port": 9876,
+    "token": "",
+    "poll_s": 2,
+    "poll_off_s": 15,
+    "timeout_s": 1.5,
+    "ssh_user": "",
+    "ssh_key": "ssh/id_ed25519"
+  },
+  "gpio": {
+    "enabled": true,
+    "power_pin": 17,
+    "reset_pin": null,
+    "sense_pin": 27,
+    "sense_active_low": true,
+    "press_s": 0.3,
+    "force_s": 6.0
+  },
+  "log": {
+    "ram_hours": 48,
+    "events_db": "events.db",
+    "event_days": 365
+  },
+  "notify": {
+    "ntfy_url": ""
+  },
+  "auth": {
+    "password_hash": "",
+    "secret": ""
+  }
+}

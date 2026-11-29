@@ -1,0 +1,21 @@
+[Unit]
+Description=pcpanel core (power control, PC stats, logging, phone web UI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pcpanel
+Group=pcpanel
+SupplementaryGroups=gpio
+Environment=PCPANEL_DATA=/var/lib/pcpanel PCPANEL_RUN=/run/pcpanel
+ExecStart=/usr/bin/python3 /opt/pcpanel/core/panel_core.py serve
+# port 80 without running as root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+RestartSec=2
+# give the history flush time to finish on stop
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

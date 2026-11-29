@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>PC Panel</title>
+<style>
+:root{
+  --bg:#070b12; --card:#0f1623; --card2:#141d2d; --line:#1f2a3d; --fg:#e8eef8; --dim:#8593ab;
+  --accent:#38bdf8; --ok:#34d399; --warn:#fbbf24; --crit:#f43f5e;
+  --r:14px; --gap:12px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:12px 16px;background:rgba(7,11,18,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;letter-spacing:.02em}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);margin:22px 0 10px}
+main{padding:12px 16px;max-width:760px;margin:0 auto}
+.pill{font-size:12px;font-weight:700;letter-spacing:.06em;padding:5px 10px;border-radius:99px;background:var(--card2);color:var(--dim);white-space:nowrap}
+.pill.on{background:rgba(52,211,153,.15);color:var(--ok)} .pill.off{color:var(--dim)} .pill.nodata{background:rgba(251,191,36,.15);color:var(--warn)}
+.muted{color:var(--dim);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--gap)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;min-width:0}
+.tile .l{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tile .v{font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile.na .v{color:var(--dim)} .tile.alert{border-color:var(--crit)} .tile.alert .v{color:var(--crit)}
+.tile .u{font-size:11px;color:var(--warn);margin-top:2px}
+.banner{background:rgba(244,63,94,.12);border:1px solid var(--crit);color:#ffd3db;border-radius:var(--r);padding:12px 14px;margin-bottom:var(--gap);font-weight:600}
+.btn{display:block;width:100%;appearance:none;border:1px solid var(--line);background:var(--card2);color:var(--fg);
+  font:inherit;font-weight:650;padding:14px;border-radius:var(--r);margin:10px 0;text-align:center;text-decoration:none;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#04121c}
+.btn.danger{border-color:var(--crit);color:var(--crit);background:transparent}
+.btn.small{display:inline-block;width:auto;padding:8px 12px;margin:0;font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.big{font-size:30px;font-weight:800}
+.msg{min-height:22px;margin-top:6px;font-weight:600}
+.msg.err{color:var(--crit)} .msg.ok{color:var(--ok)}
+details{margin:10px 0} summary{cursor:pointer;color:var(--dim);font-weight:600;padding:6px 0}
+input,select,textarea{font:inherit;color:var(--fg);background:#0a101b;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%;min-width:0}
+textarea{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:260px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.seg button{flex:1;min-width:46px;padding:9px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--dim);font:inherit;font-weight:650}
+.seg button.on{background:var(--accent);color:#04121c;border-color:var(--accent)}
+canvas#chart{width:100%;height:240px;display:block;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
+.shotwrap{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:1024/600}
+.shotwrap img{width:100%;height:100%;display:block;object-fit:contain}
+.hl{position:absolute;border:2px solid var(--warn);border-radius:6px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+.wcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);margin:8px 0}
+.wcard>summary{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;color:var(--fg)}
+.wcard>summary::-webkit-details-marker{display:none}
+.wbody{padding:0 14px 14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.field{display:block;margin:8px 0} .field>span{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+.field.cb{display:flex;align-items:center;gap:10px} .field.cb input{width:auto}
+.list{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);background:var(--card)}
+.li:first-child{border-top:0}
+.li code{font-size:12px;word-break:break-all;color:var(--fg)}
+.li .val{font-variant-numeric:tabular-nums;color:var(--dim);white-space:nowrap}
+.li img.thumb{width:56px;height:34px;object-fit:cover;border-radius:6px;background:#000;flex:none}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:rgba(10,15,24,.96);backdrop-filter:blur(8px);
+  border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;appearance:none;background:none;border:0;color:var(--dim);font:inherit;font-size:12px;font-weight:650;padding:10px 0 12px;cursor:pointer}
+nav button svg{display:block;margin:0 auto 3px;width:22px;height:22px}
+nav button.on{color:var(--accent)}
+#login{max-width:380px;margin:12vh auto 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>PC Panel</h1>
+  <span id="pill" class="pill">…</span>
+</header>
+
+<main>
+  <section id="login" hidden>
+    <div class="card">
+      <h2 style="margin-top:0">Log in</h2>
+      <form id="loginform">
+        <input id="pw" type="password" autocomplete="current-password" placeholder="Password">
+        <button class="btn primary" type="submit">Log in</button>
+      </form>
+      <div id="loginmsg" class="msg err"></div>
+    </div>
+  </section>
+
+  <section id="tab-status" class="tab" hidden>
+    <div id="alertbanner"></div>
+    <div id="agentline" class="muted" style="margin-bottom:10px"></div>
+    <div id="tiles" class="tiles"></div>
+  </section>
+
+  <section id="tab-power" class="tab" hidden>
+    <div class="card">
+      <div class="muted">PC is</div>
+      <div class="big" id="pstate">…</div>
+      <div class="muted" id="pinfo"></div>
+    </div>
+    <button id="btn-on" class="btn primary">Power on</button>
+    <button id="btn-off" class="btn">Shut down cleanly</button>
+    <details>
+      <summary>Emergency</summary>
+      <button id="btn-force" class="btn danger">Force off (holds power 6s)</button>
+      <button id="btn-reset" class="btn danger">Reset</button>
+    </details>
+    <div id="pmsg" class="msg"></div>
+  </section>
+
+  <section id="tab-history" class="tab" hidden>
+    <select id="hmetric"></select>
+    <div class="seg" id="hrange">
+      <button data-r="1h">1h</button><button data-r="6h" class="on">6h</button><button data-r="24h">24h</button>
+      <button data-r="7d">7d</button><button data-r="30d">30d</button><button data-r="1y">1y</button>
+    </div>
+    <canvas id="chart"></canvas>
+    <div id="hstats" class="muted" style="margin-top:8px"></div>
+    <a id="csv" class="btn" href="#">Download CSV</a>
+  </section>
+
+  <section id="tab-screen" class="tab" hidden>
+    <div class="card" style="margin-bottom:10px">
+      <label class="field"><span>Scene you're editing</span><select id="sc-sel"></select></label>
+      <div class="muted" id="sc-showing" style="margin:4px 0 8px"></div>
+      <div class="row">
+        <button id="sc-show" class="btn small">Show this now</button>
+        <button id="sc-new" class="btn small">New blank</button>
+        <button id="sc-dup" class="btn small">Duplicate</button>
+        <button id="sc-del" class="btn small danger">Delete</button>
+      </div>
+      <details>
+        <summary>Rotation and alert scene</summary>
+        <div class="muted">Tick 2 or more scenes to cycle through them. The alert scene takes over while any alert is active.</div>
+        <div id="sc-rot" style="margin:8px 0"></div>
+        <label class="field"><span>Seconds per scene</span><input id="sc-rots" type="number" min="5" inputmode="numeric"></label>
+        <label class="field"><span>Alert scene</span><select id="sc-alert"></select></label>
+        <button id="sc-save" class="btn small">Save rotation settings</button>
+      </details>
+      <details>
+        <summary>Power-on intro</summary>
+        <div class="muted">Plays when the PC powers on or wakes from sleep, then hands over to the normal scene. The built-in "Power-on surge" widget works with no files; a GIF works too.</div>
+        <label class="field"><span>Intro scene</span><select id="in-scene"></select></label>
+        <label class="field"><span>Length, seconds (0 = auto: one play of the GIF / surge)</span><input id="in-s" type="number" min="0" max="30" step="0.5" inputmode="decimal"></label>
+        <label class="field"><span>Wait for the panel to light up, seconds</span><input id="in-delay" type="number" min="0" max="10" step="0.1" inputmode="decimal"></label>
+        <div class="row"><button id="in-save" class="btn small">Save intro</button><button id="in-test" class="btn small">Preview on screen</button></div>
+      </details>
+      <details>
+        <summary>Screen care</summary>
+        <div class="muted">Your panel is an LCD, so burn-in isn't a real risk (that's an OLED problem). These are cheap insurance against image retention from a static layout.</div>
+        <label class="field"><span>Saver scene (blank = off)</span><select id="sv-scene"></select></label>
+        <div class="grid4" style="grid-template-columns:1fr 1fr">
+          <label class="field"><span>Every (minutes)</span><input id="sv-every" type="number" min="0" inputmode="numeric"></label>
+          <label class="field"><span>For (seconds)</span><input id="sv-for" type="number" min="5" max="600" inputmode="numeric"></label>
+        </div>
+        <label class="field cb"><input id="sv-shift" type="checkbox"><span>Pixel shift: move the picture by up to 3 px every 2 minutes</span></label>
+        <button id="sv-save" class="btn small">Save screen care</button>
+      </details>
+      <div id="scmsg" class="msg"></div>
+    </div>
+    <div class="shotwrap"><img id="shot" alt="Live screen preview"><div id="hl" class="hl" hidden></div></div>
+    <div class="row" style="margin-top:8px">
+      <button id="shot-refresh" class="btn small">Refresh preview</button>
+      <label class="row muted" style="gap:6px"><input type="checkbox" id="shot-auto" style="width:auto"> auto (5s)</label>
+    </div>
+    <h2>Widgets <span class="muted" id="wcount"></span></h2>
+    <div class="muted">Drawn top to bottom: the first widget is at the back. The screen is 1024 × 600.</div>
+    <div id="wlist"></div>
+    <div class="row" style="margin-top:8px">
+      <select id="w-type" style="flex:1"></select>
+      <button id="w-add" class="btn small">Add</button>
+    </div>
+    <button id="l-save" class="btn primary">Save layout</button>
+    <div id="lmsg" class="msg"></div>
+    <h2>Media <span class="muted">GIF · WebP · PNG · JPG, max 25 MB</span></h2>
+    <label class="btn" style="margin-top:0">Upload image or GIF<input id="m-file" type="file" accept="image/gif,image/png,image/jpeg,image/webp" hidden></label>
+    <div id="mmsg2" class="msg"></div>
+    <div id="medialist" class="list"></div>
+    <details>
+      <summary>Raw layout JSON (theme, fps, everything)</summary>
+      <textarea id="l-raw" spellcheck="false"></textarea>
+      <button id="l-raw-save" class="btn">Save raw JSON</button>
+    </details>
+  </section>
+
+  <section id="tab-setup" class="tab" hidden>
+    <h2>Sensors from the PC</h2>
+    <div class="muted" id="sage"></div>
+    <input id="sfilter" placeholder="Filter, e.g. fan, asusec, nvme" style="margin:8px 0">
+    <div id="slist" class="list"></div>
+
+    <h2>Metrics</h2>
+    <div class="muted">Named values used by the screen, the logger and alerts. <code>path</code> is a sensor path from above; value = raw × scale + offset.</div>
+    <textarea id="m-raw" spellcheck="false"></textarea>
+    <button id="m-save" class="btn">Save metrics</button>
+    <div id="mmsg" class="msg"></div>
+
+    <h2>Alerts</h2>
+    <div class="muted">op: &lt; &lt;= &gt; &gt;= == != · action: log, notify, shutdown (clean shutdown over SSH, then a notification)</div>
+    <textarea id="a-raw" spellcheck="false"></textarea>
+    <button id="a-save" class="btn">Save alerts</button>
+    <button id="n-test" class="btn">Send test notification</button>
+    <div id="amsg" class="msg"></div>
+
+    <h2>Events</h2>
+    <div id="elist" class="list"></div>
+
+    <button id="logout" class="btn danger" style="margin-top:24px">Log out</button>
+    <div class="muted" id="ver" style="text-align:center;margin-top:8px"></div>
+  </section>
+</main>
+
+<nav id="nav" hidden>
+  <button data-tab="status"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Status</button>
+  <button data-tab="power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg>Power</button>
+  <button data-tab="history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>History</button>
+  <button data-tab="screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Screen</button>
+  <button data-tab="setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Setup</button>
+</nav>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const S = { tab: "status", state: null, metrics: {}, layout: null, catalog: [], hrange: "6h", timers: {} };
+
+async function api(path, opts = {}) {
+  const o = { method: opts.method || "GET", headers: { "X-Panel": "1" }, credentials: "same-origin" };
+  if (opts.body !== undefined) { o.body = JSON.stringify(opts.body); o.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(path, o);
+  if (r.status === 401 && path !== "/api/login") { showLogin(); throw new Error("login required"); }
+  const ct = r.headers.get("content-type") || "";
+  const data = ct.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((data && (data.error || data.message)) || r.statusText);
+  return data;
+}
+function say(el, text, ok) { el.textContent = text || ""; el.className = "msg " + (ok ? "ok" : "err"); }
+
+/* ---------- formatting */
+function fmt(m) {
+  if (!m || m.value === null || m.value === undefined) return "—";
+  const s = Number(m.value).toFixed(m.decimals || 0);
+  if (!m.unit) return s;
+  return ["%", "°C", "°"].includes(m.unit) ? s + m.unit : s + " " + m.unit;
+}
+function dur(s) {
+  if (s == null) return "";
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
+}
+function ago(ts) { const s = Date.now() / 1000 - ts; return s < 90 ? `${Math.round(s)}s ago` : s < 5400 ? `${Math.round(s / 60)}m ago` : s < 172800 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`; }
+
+/* ---------- login / tabs */
+function showLogin() {
+  $("#login").hidden = false; $("#nav").hidden = true;
+  $$(".tab").forEach(t => t.hidden = true);
+  stopTimers();
+}
+$("#loginform").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await api("/api/login", { method: "POST", body: { password: $("#pw").value } });
+    $("#pw").value = ""; $("#login").hidden = true; $("#nav").hidden = false; show(S.tab);
+  } catch (err) { say($("#loginmsg"), err.message); }
+});
+$$("nav button").forEach(b => b.addEventListener("click", () => show(b.dataset.tab)));
+function stopTimers() { Object.values(S.timers).forEach(clearInterval); S.timers = {}; }
+
+function show(tab) {
+  S.tab = tab;
+  try { localStorage.setItem("pcpanel.tab", tab); } catch (e) {}
+  $$(".tab").forEach(t => t.hidden = t.id !== "tab-" + tab);
+  $$("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
+  stopTimers();
+  refreshState();
+  S.timers.state = setInterval(refreshState, 2000);
+  if (tab === "history") loadHistoryTab();
+  if (tab === "screen") loadScreenTab();
+  if (tab === "setup") loadSetupTab();
+}
+
+/* ---------- state (status + power + pill) */
+async function refreshState() {
+  let st;
+  try { st = await api("/api/state"); } catch (e) { $("#pill").textContent = "PANEL OFFLINE"; $("#pill").className = "pill nodata"; return; }
+  S.state = st;
+  const pill = $("#pill");
+  if (st.agent_ok) { pill.textContent = "PC ON"; pill.className = "pill on"; }
+  else if (st.pc_on) { pill.textContent = "ON · NO DATA"; pill.className = "pill nodata"; }
+  else if (st.pc_state === "sleep") { pill.textContent = "ASLEEP"; pill.className = "pill off"; }
+  else if (st.pc_on === false) { pill.textContent = "PC OFF"; pill.className = "pill off"; }
+  else { pill.textContent = "UNKNOWN"; pill.className = "pill"; }
+  if (S.tab === "status") renderStatus(st);
+  if (S.tab === "power") renderPower(st);
+}
+
+function renderStatus(st) {
+  const alerting = new Set((st.alerts || []).map(a => a.metric));
+  $("#alertbanner").innerHTML = (st.alerts || []).map(a => `<div class="banner">⚠ ${esc(a.name)}: ${esc(fmt({ ...st.metrics[a.metric], value: a.value }))}</div>`).join("");
+  $("#agentline").textContent = st.agent_ok
+    ? `${st.hostname || "PC"} · up ${dur(st.pc_uptime_s)} · updated ${st.agent_age_s}s ago`
+    : (st.pc_on === false ? "PC is off." : `No data from the PC: ${st.agent_error || "unknown"}`);
+  $("#tiles").innerHTML = Object.entries(st.metrics).map(([name, m]) => {
+    const cls = ["tile", m.value == null ? "na" : "", alerting.has(name) ? "alert" : ""].join(" ");
+    const note = !m.mapped ? `<div class="u">unmapped</div>` : "";
+    return `<div class="${cls}"><div class="l">${esc(m.label)}</div><div class="v">${esc(fmt(m))}</div>${note}</div>`;
+  }).join("");
+}
+
+function renderPower(st) {
+  const s = st.pc_state === "sleep" ? "ASLEEP" : st.pc_on === true ? "ON" : st.pc_on === false ? "OFF" : "UNKNOWN";
+  $("#pstate").textContent = s;
+  $("#pstate").style.color = st.pc_on ? "var(--ok)" : "var(--dim)";
+  const ctl = { gpio: "Power control: GPIO", fake: "Power control: SIMULATED (test mode)", none: "Power control: not wired/configured" }[st.power_control] || "";
+  $("#pinfo").textContent = [ctl, st.agent_ok ? `up ${dur(st.pc_uptime_s)}` : ""].filter(Boolean).join(" · ");
+  const busy = st.power_busy;
+  $("#btn-on").disabled = busy || st.power_control === "none" || st.pc_on === true;
+  $("#btn-on").textContent = st.pc_state === "sleep" ? "Wake" : "Power on";
+  $("#btn-off").disabled = busy || st.pc_on === false;
+  $("#btn-force").disabled = busy || st.power_control === "none";
+  $("#btn-reset").disabled = busy || !st.can_reset;
+}
+
+async function powerAction(path, body, label) {
+  const m = $("#pmsg");
+  say(m, label + "…", true);
+  $$("#tab-power .btn").forEach(b => b.disabled = true);
+  try { const r = await api(path, { method: "POST", body }); say(m, r.message || "Done", true); }
+  catch (e) { say(m, e.message); }
+  setTimeout(refreshState, 1500);
+}
+$("#btn-on").onclick = () => powerAction("/api/power/on", {}, "Pressing power");
+$("#btn-off").onclick = () => { if (confirm("Shut the PC down cleanly?")) powerAction("/api/power/off", {}, "Sending shutdown"); };
+$("#btn-force").onclick = () => { if (prompt("Hard power-off loses unsaved work. Type FORCE to continue.") === "FORCE") powerAction("/api/power/force", { confirm: "FORCE" }, "Holding power button"); };
+$("#btn-reset").onclick = () => { if (prompt("Type RESET to hard-reset the PC.") === "RESET") powerAction("/api/power/reset", { confirm: "RESET" }, "Pressing reset"); };
+
+/* ---------- history */
+async function loadMetrics() { S.metrics = await api("/api/metrics"); return S.metrics; }
+
+async function loadHistoryTab() {
+  await loadMetrics();
+  const sel = $("#hmetric"), prev = sel.value;
+  sel.innerHTML = Object.entries(S.metrics).filter(([, d]) => d.log !== false)
+    .map(([k, d]) => `<option value="${esc(k)}">${esc(d.label || k)}</option>`).join("");
+  if (prev && S.metrics[prev]) sel.value = prev;
+  drawHistory();
+}
+$("#hmetric").onchange = drawHistory;
+$$("#hrange button").forEach(b => b.onclick = () => {
+  S.hrange = b.dataset.r; $$("#hrange button").forEach(x => x.classList.toggle("on", x === b)); drawHistory();
+});
+window.addEventListener("resize", () => { if (S.tab === "history" && S.lastHist) chart(S.lastHist); });
+
+async function drawHistory() {
+  const metric = $("#hmetric").value;
+  if (!metric) return;
+  $("#csv").href = `/api/export.csv?metric=${encodeURIComponent(metric)}&range=${S.hrange}`;
+  try {
+    const h = await api(`/api/history?metric=${encodeURIComponent(metric)}&range=${S.hrange}`);
+    S.lastHist = { ...h, def: S.metrics[metric], range: S.hrange };
+    chart(S.lastHist);
+  } catch (e) { $("#hstats").textContent = e.message; }
+}
+
+function rangeSeconds(r) { const n = parseInt(r), u = r.replace(/\d+/g, ""); return n * ({ h: 3600, d: 86400, y: 31536000 }[u] || 1); }
+
+function chart(h) {
+  const c = $("#chart"), dpr = window.devicePixelRatio || 1, w = c.clientWidth, ht = c.clientHeight;
+  c.width = w * dpr; c.height = ht * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, ht);
+  const css = getComputedStyle(document.documentElement);
+  const accent = css.getPropertyValue("--accent").trim(), dim = css.getPropertyValue("--dim").trim(), line = css.getPropertyValue("--line").trim();
+  const pts = h.points || [], unit = (h.def && h.def.unit) || "", dec = (h.def && h.def.decimals) || 0;
+  g.font = "11px -apple-system, sans-serif"; g.fillStyle = dim;
+  if (!pts.length) { g.textAlign = "center"; g.fillText(h.source === "pi" ? "PC is off and the Pi has no RAM copy for this range" : "No data for this range yet", w / 2, ht / 2); $("#hstats").textContent = ""; return; }
+  const t1 = Date.now() / 1000, t0 = t1 - rangeSeconds(h.range);
+  let lo = Math.min(...pts.map(p => p[2])), hi = Math.max(...pts.map(p => p[3]));
+  if (hi - lo < 1e-6) { hi += 1; lo -= 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const L = 44, R = 10, T = 10, B = 24;
+  const X = t => L + (t - t0) / (t1 - t0) * (w - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (ht - T - B);
+  g.strokeStyle = line; g.lineWidth = 1; g.textAlign = "right";
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, y = Y(v);
+    g.beginPath(); g.moveTo(L, y); g.lineTo(w - R, y); g.stroke();
+    g.fillText(v.toFixed(dec), L - 6, y + 4);
+  }
+  g.textAlign = "center";
+  const long = t1 - t0 > 2 * 86400;
+  for (let i = 0; i <= 3; i++) {
+    const t = t0 + (t1 - t0) * i / 3, d = new Date(t * 1000);
+    const lab = long ? d.toLocaleDateString([], { day: "numeric", month: "short" }) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    g.fillText(lab, Math.min(Math.max(X(t), L + 20), w - R - 20), ht - 6);
+  }
+  const gap = Math.max(h.bucket_s * 3, 180);
+  const runs = []; let run = [];
+  pts.forEach((p, i) => { if (i && p[0] - pts[i - 1][0] > gap) { runs.push(run); run = []; } run.push(p); });
+  runs.push(run);
+  for (const r of runs) {
+    const mid = r[0][0] + h.bucket_s / 2;
+    g.fillStyle = accent + "33"; g.beginPath();
+    r.forEach((p, i) => { const x = X(p[0] + h.bucket_s / 2), y = Y(p[3]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    for (let i = r.length - 1; i >= 0; i--) g.lineTo(X(r[i][0] + h.bucket_s / 2), Y(r[i][2]));
+    g.closePath(); g.fill();
+    g.strokeStyle = accent; g.lineWidth = 2; g.beginPath();
+    r.forEach((p, i) => { const x = X(p[0] + h.bucket_s / 2), y = Y(p[1]); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    if (r.length === 1) { g.arc(X(mid), Y(r[0][1]), 2, 0, Math.PI * 2); }
+    g.stroke();
+  }
+  const avg = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  const f = v => v.toFixed(dec) + (unit ? (["%", "°C"].includes(unit) ? unit : " " + unit) : "");
+  $("#hstats").textContent = `min ${f(Math.min(...pts.map(p => p[2])))} · avg ${f(avg)} · max ${f(Math.max(...pts.map(p => p[3])))} · ${pts.length} points, ${h.bucket_s >= 3600 ? h.bucket_s / 3600 + "h" : h.bucket_s / 60 + "min"} buckets · ${h.source === "pc" ? "from the PC's disk" : "from the Pi's RAM copy (PC off or unreachable)"}`;
+}
+
+/* ---------- screen / layout editor */
+async function loadScreenTab(scene) {
+  refreshShot();
+  try {
+    const [sc, cat, media] = await Promise.all([api("/api/scenes"), api("/api/widgets").catch(() => []), api("/api/media"), loadMetrics()]);
+    S.scenes = sc; S.catalog = cat; S.media = media;
+    S.scene = scene || (S.scene && sc.scenes.includes(S.scene) ? S.scene : sc.showing);
+    const lay = await api("/api/layout?scene=" + encodeURIComponent(S.scene));
+    S.layout = lay.layout;
+  } catch (e) { say($("#lmsg"), e.message); return; }
+  renderScenes();
+  renderMedia();
+  $("#w-type").innerHTML = S.catalog.map(c => `<option value="${esc(c.name)}">${esc(c.title)}</option>`).join("");
+  if (!S.catalog.length) say($("#lmsg"), "Display not running, so the widget list is unknown. You can still edit the raw JSON.");
+  renderWidgets();
+  if (!S.timers.shot) S.timers.shot = setInterval(() => { if ($("#shot-auto").checked) refreshShot(); }, 5000);
+}
+
+function renderScenes() {
+  const sc = S.scenes;
+  $("#sc-sel").innerHTML = sc.scenes.map(n => `<option value="${esc(n)}">${esc(n)}${n === sc.showing ? "  (showing)" : ""}</option>`).join("");
+  $("#sc-sel").value = S.scene;
+  const why = sc.cfg.alert_scene && sc.showing === sc.cfg.alert_scene && sc.showing !== sc.cfg.active ? " (alert active)"
+    : (sc.cfg.rotate || []).length >= 2 ? ` (rotating every ${sc.cfg.rotate_s}s)` : "";
+  $("#sc-showing").textContent = `On screen now: ${sc.showing}${why}. The preview shows what's on screen, which may not be the scene you're editing.`;
+  $("#sc-rot").innerHTML = sc.scenes.map(n => `<label class="field cb"><input type="checkbox" value="${esc(n)}" ${(sc.cfg.rotate || []).includes(n) ? "checked" : ""}><span>${esc(n)}</span></label>`).join("");
+  $("#sc-rots").value = sc.cfg.rotate_s;
+  $("#sc-alert").innerHTML = `<option value="">(none)</option>` + sc.scenes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  $("#sc-alert").value = sc.cfg.alert_scene || "";
+  const opts = `<option value="">(none)</option>` + sc.scenes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  $("#in-scene").innerHTML = opts; $("#in-scene").value = sc.cfg.intro_scene || "";
+  $("#in-s").value = sc.cfg.intro_s ?? 0; $("#in-delay").value = sc.cfg.intro_delay_s ?? 1.5;
+  $("#sv-scene").innerHTML = opts; $("#sv-scene").value = sc.cfg.saver_scene || "";
+  $("#sv-every").value = sc.cfg.saver_every_min ?? 30; $("#sv-for").value = sc.cfg.saver_for_s ?? 20;
+  $("#sv-shift").checked = !!sc.cfg.pixel_shift;
+}
+$("#sc-sel").onchange = () => loadScreenTab($("#sc-sel").value);
+async function sceneCfg(patch, msg) {
+  try { await api("/api/scenes/config", { method: "PUT", body: { ...S.scenes.cfg, ...patch } }); say($("#scmsg"), msg, true); await loadScreenTab(S.scene); setTimeout(refreshShot, 1500); }
+  catch (e) { say($("#scmsg"), e.message); }
+}
+$("#in-save").onclick = () => sceneCfg({
+  intro_scene: $("#in-scene").value, intro_s: Number($("#in-s").value || 0), intro_delay_s: Number($("#in-delay").value || 0),
+}, "Intro saved. It plays on the next power-on.");
+$("#in-test").onclick = async () => {
+  try { const r = await api("/api/scenes/intro-test", { method: "POST", body: {} }); say($("#scmsg"), r.message, true); setTimeout(refreshShot, 2500); }
+  catch (e) { say($("#scmsg"), e.message); }
+};
+$("#sv-save").onclick = () => sceneCfg({
+  saver_scene: $("#sv-scene").value, saver_every_min: parseInt($("#sv-every").value || "0", 10),
+  saver_for_s: parseInt($("#sv-for").value || "20", 10), pixel_shift: $("#sv-shift").checked,
+}, "Screen care saved.");
+$("#sc-show").onclick = () => sceneCfg({ active: S.scene, rotate: [] }, `Showing '${S.scene}'. Rotation turned off.`);
+$("#sc-save").onclick = () => sceneCfg({
+  rotate: $$("#sc-rot input:checked").map(i => i.value),
+  rotate_s: parseInt($("#sc-rots").value || "60", 10),
+  alert_scene: $("#sc-alert").value,
+}, "Saved.");
+async function newScene(from) {
+  const name = prompt(from ? `Name for the copy of '${from}':` : "Name for the new blank scene:", from ? from + " 2" : "");
+  if (!name) return;
+  try { const r = await api("/api/scenes/copy", { method: "POST", body: { from, to: name } }); await loadScreenTab(r.scene); say($("#scmsg"), `Created '${r.scene}'. Press 'Show this now' to put it on screen.`, true); }
+  catch (e) { say($("#scmsg"), e.message); }
+}
+$("#sc-new").onclick = () => newScene(null);
+$("#sc-dup").onclick = () => newScene(S.scene);
+$("#sc-del").onclick = async () => {
+  if (!confirm(`Delete scene '${S.scene}'?`)) return;
+  try { await api("/api/scenes/delete", { method: "POST", body: { name: S.scene } }); S.scene = null; await loadScreenTab(); say($("#scmsg"), "Deleted.", true); }
+  catch (e) { say($("#scmsg"), e.message); }
+};
+
+/* media */
+function renderMedia() {
+  $("#medialist").innerHTML = (S.media || []).map(m => `<div class="li">
+      <img class="thumb" src="/api/media/file?name=${encodeURIComponent(m.name)}" alt="" loading="lazy">
+      <span style="flex:1;min-width:0"><code>${esc(m.name)}</code><br><span class="muted">${(m.size / 1048576).toFixed(1)} MB${m.frames > 1 ? ` · ${m.frames} frames · ${m.duration_s}s` : ""}${m.dims ? ` · ${m.dims[0]}×${m.dims[1]}` : ""}</span></span>
+      <span class="row" style="flex-wrap:nowrap"><button class="btn small" data-full="${esc(m.name)}">Full screen</button><button class="btn small danger" data-mdel="${esc(m.name)}">✕</button></span>
+    </div>`).join("") || `<div class="li muted">No files yet</div>`;
+  $$("[data-mdel]").forEach(b => b.onclick = async () => {
+    if (!confirm(`Delete ${b.dataset.mdel}? Widgets using it will show 'missing file'.`)) return;
+    try { await api("/api/media/delete", { method: "POST", body: { name: b.dataset.mdel } }); S.media = await api("/api/media"); renderMedia(); }
+    catch (e) { say($("#mmsg2"), e.message); }
+  });
+  $$("[data-full]").forEach(b => b.onclick = () => fullScreenScene(b.dataset.full));
+}
+async function fullScreenScene(file) {
+  const base = file.replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9 _-]/g, "_").slice(0, 32) || "gif";
+  const name = prompt("Make a scene that is just this image, full screen. Scene name:", base);
+  if (!name) return;
+  try {
+    const [w, h] = (S.layout && S.layout.size) || [1024, 600];
+    if (!S.scenes.scenes.includes(name)) await api("/api/scenes/copy", { method: "POST", body: { to: name } });
+    const cur = await api("/api/layout?scene=" + encodeURIComponent(name));
+    const lay = { ...cur.layout, widgets: [{ type: "media", x: 0, y: 0, w, h, opts: { file, fit: "cover", panel: false } }] };
+    await api("/api/layout", { method: "PUT", body: { layout: lay, scene: name } });
+    if (confirm(`Scene '${name}' is ready. Show it on the screen now?`)) await api("/api/scenes/config", { method: "PUT", body: { ...S.scenes.cfg, active: name, rotate: [] } });
+    await loadScreenTab(name);
+    setTimeout(refreshShot, 2500);
+  } catch (e) { say($("#mmsg2"), e.message); }
+}
+$("#m-file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  if (f.size > 25 * 1048576) return say($("#mmsg2"), "Max 25 MB.");
+  say($("#mmsg2"), `Uploading ${f.name}…`, true);
+  try {
+    const r = await fetch("/api/media/upload?name=" + encodeURIComponent(f.name), {
+      method: "POST", credentials: "same-origin", body: f,
+      headers: { "X-Panel": "1", "Content-Type": "application/octet-stream" } });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || r.statusText);
+    say($("#mmsg2"), `Uploaded ${d.name}. Tap 'Full screen' or pick it in an Image / GIF widget.`, true);
+    S.media = await api("/api/media"); renderMedia(); renderWidgets();
+  } catch (err) { say($("#mmsg2"), err.message); }
+};
+function refreshShot() { $("#shot").src = "/api/screen.png?t=" + Date.now(); }
+$("#shot-refresh").onclick = refreshShot;
+
+function catalogFor(type) { return S.catalog.find(c => c.name === type) || { name: type, title: type, options: {} }; }
+
+function inputFor(spec, val, set) {
+  let el;
+  const t = spec.type || "str";
+  if (t === "metric" || t === "choice" || t === "media") {
+    el = document.createElement("select");
+    const choices = t === "metric" ? ["", ...Object.keys(S.metrics)] : t === "media" ? ["", ...(S.media || []).map(m => m.name)] : (spec.choices || []);
+    el.innerHTML = choices.map(c => `<option value="${esc(c)}">${esc(c === "" ? "(none)" : (t === "metric" ? (S.metrics[c].label || c) + " · " + c : c))}</option>`).join("");
+    if (val != null && !choices.includes(val)) el.insertAdjacentHTML("beforeend", `<option value="${esc(val)}">${esc(val)} (missing)</option>`);
+    el.value = val ?? "";
+    el.onchange = () => set(el.value);
+  } else if (t === "bool") {
+    el = document.createElement("input"); el.type = "checkbox"; el.checked = !!val;
+    el.onchange = () => set(el.checked);
+  } else if (t === "num") {
+    el = document.createElement("input"); el.type = "number"; el.step = "any"; el.inputMode = "decimal";
+    el.value = val ?? ""; el.placeholder = "auto / none";
+    el.oninput = () => set(el.value === "" ? null : Number(el.value));
+  } else {
+    el = document.createElement("input"); el.value = val ?? "";
+    if (t === "color") { el.setAttribute("list", "themekeys"); el.placeholder = "accent, warn, #ff8800…"; }
+    el.oninput = () => set(el.value);
+  }
+  return el;
+}
+function field(label, input, cb) {
+  const l = document.createElement("label"); l.className = "field" + (cb ? " cb" : "");
+  const s = document.createElement("span"); s.textContent = label;
+  if (cb) { l.append(input, s); } else { l.append(s, input); }
+  return l;
+}
+
+function renderWidgets() {
+  const ws = S.layout.widgets;
+  $("#wcount").textContent = `(${ws.length})`;
+  $("#l-raw").value = JSON.stringify(S.layout, null, 2);
+  let dl = $("#themekeys");
+  if (!dl) { dl = document.createElement("datalist"); dl.id = "themekeys"; document.body.append(dl); }
+  dl.innerHTML = Object.keys(S.layout.theme || {}).map(k => `<option value="${esc(k)}">`).join("");
+  const list = $("#wlist"); list.innerHTML = "";
+  ws.forEach((w, i) => {
+    const cat = catalogFor(w.type);
+    const d = document.createElement("details"); d.className = "wcard";
+    const sum = document.createElement("summary");
+    const hintVal = w.opts && (w.opts.metric || w.opts.file || w.opts.temp_in || w.opts.text);
+    const metricHint = hintVal ? " · " + hintVal : "";
+    sum.innerHTML = `<span><b>${i + 1}. ${esc(cat.title)}</b><span class="muted">${esc(metricHint)}</span></span><span class="muted">${w.x},${w.y} ${w.w}×${w.h}</span>`;
+    d.append(sum);
+    const body = document.createElement("div"); body.className = "wbody";
+    const pos = document.createElement("div"); pos.className = "grid4";
+    ["x", "y", "w", "h"].forEach(k => {
+      const inp = document.createElement("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.value = w[k];
+      inp.oninput = () => { w[k] = parseInt(inp.value || "0", 10); highlight(w); };
+      pos.append(field(k, inp));
+    });
+    body.append(pos);
+    w.opts = w.opts || {};
+    Object.entries(cat.options || {}).forEach(([key, spec]) => {
+      const val = key in w.opts ? w.opts[key] : spec.default;
+      const el = inputFor(spec, val, v => { w.opts[key] = v; });
+      body.append(field(spec.label || key, el, spec.type === "bool"));
+    });
+    const row = document.createElement("div"); row.className = "row"; row.style.marginTop = "10px";
+    const mk = (txt, fn, cls) => { const b = document.createElement("button"); b.className = "btn small " + (cls || ""); b.textContent = txt; b.onclick = e => { e.preventDefault(); fn(); }; return b; };
+    row.append(
+      mk("↑ back", () => { if (i > 0) { [ws[i - 1], ws[i]] = [ws[i], ws[i - 1]]; renderWidgets(); } }),
+      mk("↓ front", () => { if (i < ws.length - 1) { [ws[i + 1], ws[i]] = [ws[i], ws[i + 1]]; renderWidgets(); } }),
+      mk("Duplicate", () => { ws.splice(i + 1, 0, JSON.parse(JSON.stringify({ ...w, x: w.x + 20, y: w.y + 20 }))); renderWidgets(); }),
+      mk("Delete", () => { if (confirm("Delete this widget?")) { ws.splice(i, 1); renderWidgets(); } }, "danger"));
+    body.append(row);
+    d.append(body);
+    d.addEventListener("toggle", () => { if (d.open) { $$(".wcard").forEach(o => { if (o !== d) o.open = false; }); highlight(w); } else $("#hl").hidden = true; });
+    list.append(d);
+  });
+}
+function highlight(w) {
+  const hl = $("#hl"); hl.hidden = false;
+  Object.assign(hl.style, { left: w.x / 10.24 + "%", top: w.y / 6 + "%", width: w.w / 10.24 + "%", height: w.h / 6 + "%" });
+}
+$("#w-add").onclick = () => {
+  const type = $("#w-type").value; if (!type) return;
+  const opts = {}; Object.entries(catalogFor(type).options || {}).forEach(([k, s]) => { if (s.default != null) opts[k] = s.default; });
+  S.layout.widgets.push({ type, x: 40, y: 40, w: 240, h: 120, opts });
+  renderWidgets();
+  const cards = $$(".wcard"); cards[cards.length - 1].open = true;
+};
+async function saveLayout(layout) {
+  try {
+    await api("/api/layout", { method: "PUT", body: { layout, scene: S.scene } });
+    S.layout = layout; renderWidgets();
+    say($("#lmsg"), S.scene === S.scenes.showing ? "Saved. The screen updates in a second." : `Saved '${S.scene}'. It isn't on screen right now: use 'Show this now'.`, true);
+    setTimeout(refreshShot, 1500);
+  } catch (e) { say($("#lmsg"), e.message); }
+}
+$("#l-save").onclick = () => saveLayout(S.layout);
+$("#l-raw-save").onclick = () => {
+  let lay; try { lay = JSON.parse($("#l-raw").value); } catch (e) { return say($("#lmsg"), "Invalid JSON: " + e.message); }
+  saveLayout(lay);
+};
+
+/* ---------- setup */
+async function loadSetupTab() {
+  try {
+    const [s, m, a, ev, sess] = await Promise.all([api("/api/sensors"), loadMetrics(), api("/api/alerts"), api("/api/events?limit=60"), api("/api/session")]);
+    S.sensors = s.sensors;
+    $("#sage").textContent = s.age_s == null ? "No data received from the PC yet." : `From the PC's last report, ${Math.round(s.age_s)}s ago.`;
+    renderSensors();
+    $("#m-raw").value = JSON.stringify(m, null, 2);
+    $("#a-raw").value = JSON.stringify(a, null, 2);
+    $("#elist").innerHTML = ev.map(e => `<div class="li"><span><b>${esc(e.kind)}</b> <span class="muted">${esc(e.detail || "")}</span></span><span class="val">${ago(e.ts)}</span></div>`).join("") || `<div class="li muted">No events yet</div>`;
+    $("#ver").textContent = "pcpanel " + sess.version;
+  } catch (e) { say($("#mmsg"), e.message); }
+}
+function renderSensors() {
+  const f = $("#sfilter").value.toLowerCase();
+  const used = new Set(Object.values(S.metrics).map(d => d.path));
+  const rows = (S.sensors || []).filter(s => !f || s.path.toLowerCase().includes(f)).slice(0, 150);
+  $("#slist").innerHTML = rows.map(s => `<div class="li"><code>${esc(s.path)}</code><span class="row" style="flex-wrap:nowrap"><span class="val">${esc(Math.round(s.value * 100) / 100)}</span>${used.has(s.path) ? `<span class="muted">mapped</span>` : `<button class="btn small" data-map="${esc(s.path)}">Map</button>`}</span></div>`).join("") || `<div class="li muted">Nothing matches</div>`;
+  $$("[data-map]").forEach(b => b.onclick = () => mapSensor(b.dataset.map));
+}
+$("#sfilter").oninput = renderSensors;
+async function mapSensor(path) {
+  const parts = path.split("/").filter(p => p !== "value");
+  const guess = parts.slice(-2).join("_").toLowerCase().replace(/[^a-z0-9_]/g, "_").slice(0, 40);
+  const name = prompt("Metric name (a-z, 0-9, _). Use an existing name, e.g. pump_rpm, to remap it:", guess);
+  if (!name) return;
+  const existing = S.metrics[name] || {};
+  const label = prompt("Label shown on screen:", existing.label || parts[parts.length - 1]); if (label === null) return;
+  const unit = prompt("Unit (°C, %, rpm, W, L/h…):", existing.unit ?? (path.includes("fan") ? "rpm" : path.includes("temp") || /T[a-z]/.test(path) ? "°C" : "")); if (unit === null) return;
+  const m = { ...S.metrics, [name]: { ...existing, label, unit, path, decimals: existing.decimals ?? 0 } };
+  try { await api("/api/metrics", { method: "PUT", body: m }); S.metrics = m; $("#m-raw").value = JSON.stringify(m, null, 2); renderSensors(); say($("#mmsg"), `Mapped ${path} → ${name}`, true); }
+  catch (e) { say($("#mmsg"), e.message); }
+}
+$("#m-save").onclick = async () => {
+  let m; try { m = JSON.parse($("#m-raw").value); } catch (e) { return say($("#mmsg"), "Invalid JSON: " + e.message); }
+  try { await api("/api/metrics", { method: "PUT", body: m }); S.metrics = m; say($("#mmsg"), "Saved.", true); renderSensors(); } catch (e) { say($("#mmsg"), e.message); }
+};
+$("#a-save").onclick = async () => {
+  let a; try { a = JSON.parse($("#a-raw").value); } catch (e) { return say($("#amsg"), "Invalid JSON: " + e.message); }
+  try { await api("/api/alerts", { method: "PUT", body: a }); say($("#amsg"), "Saved.", true); } catch (e) { say($("#amsg"), e.message); }
+};
+$("#n-test").onclick = async () => {
+  try { const r = await api("/api/notify/test", { method: "POST", body: {} }); say($("#amsg"), "Sent (" + r.message + ")", true); } catch (e) { say($("#amsg"), e.message); }
+};
+$("#logout").onclick = async () => { await api("/api/logout", { method: "POST", body: {} }).catch(() => {}); showLogin(); };
+
+/* ---------- boot */
+(async () => {
+  try { S.tab = localStorage.getItem("pcpanel.tab") || "status"; } catch (e) {}
+  let sess;
+  try { sess = await api("/api/session"); } catch (e) { $("#pill").textContent = "PANEL OFFLINE"; return; }
+  if (!sess.password_set) { showLogin(); say($("#loginmsg"), "No password set yet. On the Pi run: sudo pcpanel set-password"); return; }
+  if (!sess.authed) return showLogin();
+  $("#nav").hidden = false; show(S.tab);
+})();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#nav").hidden) refreshState(); });
+</script>
+</body>
+</html>
