@@ -13,7 +13,7 @@ you if the loop misbehaves, and lets your phone power the PC on and off.
         ▲ front-panel header + 24-pin           │   pygame on KMS → 7" HDMI screen       │
         └────────────── optocouplers ───────────┤                                        │
                                                 └──────────────▲─────────────────────────┘
-                                                     phone: http://<pi>/  (Tailscale outside)
+                                                     phone: http://<pi>/  (LAN only)
 ```
 
 ```
@@ -227,5 +227,7 @@ PILOTLIGHT_CORE=http://127.0.0.1:8080 PILOTLIGHT_RUN=/tmp/pcp/run PILOTLIGHT_DAT
 | Clean shutdown fails | the Events list shows SSH's error; re-run `setup-remote-shutdown.sh` (SteamOS updates can reset /etc) |
 
 ### Security
-The web UI can switch your PC on and off. Use a real password, **never port-forward it**, and
-use [Tailscale](https://tailscale.com) on the Pi for access from outside the house.
+LAN only, by design. The web UI can switch your PC on and off: use a real password and
+**never port-forward it**. Away from home, come in through your own VPN to the LAN.
+The only thing that ever leaves the LAN is the optional ntfy alert (off by default); point
+`ntfy_url` at a self-hosted ntfy on your LAN if you want even that to stay inside.
